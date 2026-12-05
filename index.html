@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>SpaceLive</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+      #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      :root {
+        --hud-fg: rgba(236, 231, 222, 0.86);
+        --hud-dim: rgba(236, 231, 222, 0.42);
+        --hud-line: rgba(236, 231, 222, 0.13);
+        --hud-accent: #d9b48a;   /* replaced at start-up by a softened theme accent */
+        --hud-glass: rgba(9, 10, 12, 0.34);
+        --hud-radius: 6px;
+        --hud-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      }
+      #err { position: fixed; top: 12px; left: 12px; max-width: 60vw; font: 12px/1.5 var(--hud-mono); color: #f88; white-space: pre-wrap; pointer-events: none; }
+
+      /* Instrument panel: one sheet of glass, hairline rules, small tracked labels. */
+      #dock {
+        position: fixed; left: 14px; bottom: 14px; z-index: 2; width: 272px; pointer-events: none;
+        padding: 12px 14px 13px; border-radius: var(--hud-radius);
+        background: var(--hud-glass); backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15);
+        color: var(--hud-fg); font: 10px/1.2 var(--hud-mono); font-variant-numeric: tabular-nums;
+      }
+      #dock section + section:not([hidden]) { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hud-line); }
+      #dock section[hidden] + section { margin-top: 0; padding-top: 0; border-top: 0; }
+      #dock .label { font-size: 7.5px; letter-spacing: 0.17em; text-transform: uppercase; color: var(--hud-dim); }
+      #dock .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 10px; }
+      #dock .value { margin-top: 3px; font-size: 10px; white-space: nowrap; }
+      #dock .value small { margin-left: 3px; font-size: 7.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--hud-dim); }
+      #dock .legend { display: flex; gap: 10px; margin: 10px 0 5px; }
+      #dock .legend .right { margin-left: auto; }
+      #dock .legend i { display: inline-block; width: 8px; height: 1px; margin-right: 5px; vertical-align: middle; background: var(--hud-fg); }
+      #dock .legend i.accent { background: var(--hud-accent); }
+      #dock canvas { display: block; }
+
+      /* The control panel wears the same glass. Folders are .lil-gui elements
+         too and restate the library's defaults, so the variables are set on
+         every one of them (the doubled class outranks the library's rule). */
+      .lil-gui.lil-gui {
+        --background-color: transparent; --title-background-color: transparent; --text-color: var(--hud-fg);
+        --title-text-color: var(--hud-dim); --widget-color: rgba(236, 231, 222, 0.08); --hover-color: rgba(236, 231, 222, 0.14);
+        --focus-color: rgba(236, 231, 222, 0.18); --number-color: var(--hud-accent); --string-color: var(--hud-accent);
+        --widget-border-radius: 3px; --font-family: var(--hud-mono); --font-size: 10px; --input-font-size: 10px;
+      }
+      .lil-gui.lil-root {
+        background: var(--hud-glass); border-radius: var(--hud-radius); overflow: hidden auto;
+        backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15);
+      }
+      .lil-gui.lil-gui .title, .lil-gui.lil-gui .lil-title { letter-spacing: 0.15em; text-transform: uppercase; font-size: 8px; font-weight: 500; }
+      .lil-gui.lil-gui .slider .fill, .lil-gui.lil-gui .lil-slider .lil-fill { border-right-color: var(--hud-accent); }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <div id="dock" hidden></div>
+    <div id="err" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,770 @@
+{
+  "format": "loopromeda-project",
+  "version": 1,
+  "name": "Jupiter (Voyager) ambience",
+  "tracks": [
+    {
+      "id": "t1",
+      "kind": "synth",
+      "name": "Sub tones",
+      "sound": {
+        "inputs": [
+          {
+            "id": "i1",
+            "kind": "osc",
+            "values": {
+              "wave": 0,
+              "fine": -71,
+              "phase": 1
+            },
+            "refs": {}
+          },
+          {
+            "id": "i2",
+            "kind": "osc",
+            "values": {
+              "wave": 0,
+              "semi": 2,
+              "fine": 35,
+              "phase": 1
+            },
+            "refs": {}
+          },
+          {
+            "id": "i3",
+            "kind": "osc",
+            "values": {
+              "wave": 0,
+              "semi": 7,
+              "fine": 54,
+              "phase": 1
+            },
+            "refs": {}
+          },
+          {
+            "id": "i4",
+            "kind": "osc",
+            "values": {
+              "wave": 0,
+              "semi": 13,
+              "fine": -38,
+              "phase": 1
+            },
+            "refs": {}
+          }
+        ],
+        "chains": [
+          {
+            "id": "c1",
+            "values": {
+              "level": 0.8
+            },
+            "sends": {
+              "i1": 0.9,
+              "i2": 0.5,
+              "i3": 0.7,
+              "i4": 0.3
+            },
+            "items": [
+              {
+                "id": "x1",
+                "kind": "filter",
+                "values": {
+                  "type": 0,
+                  "cutoff": 140,
+                  "resonance": 0
+                }
+              }
+            ]
+          }
+        ],
+        "modulators": [
+          {
+            "id": "m1",
+            "kind": "lfo",
+            "values": {
+              "shape": 5,
+              "sync": 0,
+              "rate": 0.07,
+              "trigger": 1
+            }
+          },
+          {
+            "id": "m2",
+            "kind": "lfo",
+            "values": {
+              "shape": 5,
+              "sync": 0,
+              "rate": 0.11,
+              "trigger": 1
+            }
+          },
+          {
+            "id": "m3",
+            "kind": "lfo",
+            "values": {
+              "shape": 5,
+              "sync": 0,
+              "rate": 0.05,
+              "trigger": 1
+            }
+          }
+        ],
+        "routes": [
+          {
+            "id": "r1",
+            "source": "m1",
+            "via": null,
+            "target": "c1",
+            "key": "send.i2",
+            "amount": 0.3
+          },
+          {
+            "id": "r2",
+            "source": "m2",
+            "via": null,
+            "target": "c1",
+            "key": "send.i3",
+            "amount": 0.3
+          },
+          {
+            "id": "r3",
+            "source": "m3",
+            "via": null,
+            "target": "c1",
+            "key": "send.i4",
+            "amount": 0.25
+          }
+        ],
+        "amp": {
+          "attack": 8,
+          "decay": 1,
+          "sustain": 1,
+          "release": 10,
+          "velocity": 0
+        },
+        "voice": {},
+        "effects": [],
+        "sends": {
+          "a": 1,
+          "c": 0.25
+        }
+      }
+    },
+    {
+      "id": "t2",
+      "kind": "synth",
+      "name": "Rumble",
+      "sound": {
+        "inputs": [
+          {
+            "id": "i1",
+            "kind": "noise",
+            "values": {},
+            "refs": {}
+          }
+        ],
+        "chains": [
+          {
+            "id": "c1",
+            "values": {
+              "level": 1
+            },
+            "sends": {
+              "i1": 0.5
+            },
+            "items": [
+              {
+                "id": "x1",
+                "kind": "filter",
+                "values": {
+                  "type": 0,
+                  "cutoff": 210,
+                  "resonance": 0.15
+                }
+              },
+              {
+                "id": "x2",
+                "kind": "filter",
+                "values": {
+                  "type": 0,
+                  "cutoff": 420,
+                  "resonance": 0
+                }
+              }
+            ]
+          },
+          {
+            "id": "c2",
+            "values": {
+              "level": 1
+            },
+            "sends": {
+              "i1": 0.5
+            },
+            "items": [
+              {
+                "id": "x3",
+                "kind": "filter",
+                "values": {
+                  "type": 2,
+                  "cutoff": 112,
+                  "resonance": 0.45
+                }
+              },
+              {
+                "id": "x4",
+                "kind": "filter",
+                "values": {
+                  "type": 0,
+                  "cutoff": 500,
+                  "resonance": 0
+                }
+              }
+            ]
+          }
+        ],
+        "modulators": [
+          {
+            "id": "m1",
+            "kind": "lfo",
+            "values": {
+              "shape": 5,
+              "sync": 0,
+              "rate": 0.06,
+              "trigger": 1
+            }
+          },
+          {
+            "id": "m2",
+            "kind": "lfo",
+            "values": {
+              "shape": 5,
+              "sync": 0,
+              "rate": 0.19,
+              "trigger": 1
+            }
+          },
+          {
+            "id": "m3",
+            "kind": "lfo",
+            "values": {
+              "shape": 5,
+              "sync": 0,
+              "rate": 0.27,
+              "trigger": 1
+            }
+          }
+        ],
+        "routes": [
+          {
+            "id": "r1",
+            "source": "m1",
+            "via": null,
+            "target": "x1",
+            "key": "cutoff",
+            "amount": 0.08
+          },
+          {
+            "id": "r2",
+            "source": "m2",
+            "via": null,
+            "target": "c1",
+            "key": "send.i1",
+            "amount": 0.7
+          },
+          {
+            "id": "r3",
+            "source": "m3",
+            "via": null,
+            "target": "c2",
+            "key": "send.i1",
+            "amount": 0.6
+          },
+          {
+            "id": "r5",
+            "source": "m1",
+            "via": null,
+            "target": "c2",
+            "key": "send.i1",
+            "amount": 0.5
+          },
+          {
+            "id": "r4",
+            "source": "random",
+            "via": null,
+            "target": "amp",
+            "key": "pan",
+            "amount": 1
+          }
+        ],
+        "amp": {
+          "attack": 8,
+          "decay": 1,
+          "sustain": 1,
+          "release": 10,
+          "velocity": 0
+        },
+        "voice": {},
+        "effects": [
+          {
+            "id": "f1",
+            "kind": "haas",
+            "values": {
+              "time": 0.031,
+              "mix": 1
+            }
+          },
+          {
+            "id": "f2",
+            "kind": "width",
+            "values": {
+              "width": 2,
+              "mono": 20
+            }
+          }
+        ],
+        "sends": {
+          "a": 1,
+          "c": 0.4
+        }
+      }
+    },
+    {
+      "id": "t3",
+      "kind": "synth",
+      "name": "Bands",
+      "sound": {
+        "inputs": [
+          {
+            "id": "i1",
+            "kind": "noise",
+            "values": {},
+            "refs": {}
+          }
+        ],
+        "chains": [
+          {
+            "id": "c1",
+            "values": {
+              "level": 1
+            },
+            "sends": {
+              "i1": 0.5
+            },
+            "items": [
+              {
+                "id": "x1a",
+                "kind": "filter",
+                "values": {
+                  "type": 2,
+                  "cutoff": 350,
+                  "resonance": 0.9
+                }
+              },
+              {
+                "id": "x1b",
+                "kind": "filter",
+                "values": {
+                  "type": 2,
+                  "cutoff": 354.2,
+                  "resonance": 0.85
+                }
+              }
+            ]
+          },
+          {
+            "id": "c2",
+            "values": {
+              "level": 0.7
+            },
+            "sends": {
+              "i1": 0.5
+            },
+            "items": [
+              {
+                "id": "x2a",
+                "kind": "filter",
+                "values": {
+                  "type": 2,
+                  "cutoff": 465,
+                  "resonance": 0.9
+                }
+              },
+              {
+                "id": "x2b",
+                "kind": "filter",
+                "values": {
+                  "type": 2,
+                  "cutoff": 470.58,
+                  "resonance": 0.85
+                }
+              }
+            ]
+          },
+          {
+            "id": "c3",
+            "values": {
+              "level": 0.55
+            },
+            "sends": {
+              "i1": 0.5
+            },
+            "items": [
+              {
+                "id": "x3a",
+                "kind": "filter",
+                "values": {
+                  "type": 2,
+                  "cutoff": 660,
+                  "resonance": 0.9
+                }
+              },
+              {
+                "id": "x3b",
+                "kind": "filter",
+                "values": {
+                  "type": 2,
+                  "cutoff": 667.92,
+                  "resonance": 0.85
+                }
+              }
+            ]
+          },
+          {
+            "id": "c4",
+            "values": {
+              "level": 0.6
+            },
+            "sends": {
+              "i1": 0.5
+            },
+            "items": [
+              {
+                "id": "x4a",
+                "kind": "filter",
+                "values": {
+                  "type": 2,
+                  "cutoff": 790,
+                  "resonance": 0.9
+                }
+              },
+              {
+                "id": "x4b",
+                "kind": "filter",
+                "values": {
+                  "type": 2,
+                  "cutoff": 799.48,
+                  "resonance": 0.85
+                }
+              }
+            ]
+          }
+        ],
+        "modulators": [
+          {
+            "id": "m1",
+            "kind": "lfo",
+            "values": {
+              "shape": 5,
+              "sync": 0,
+              "rate": 0.05,
+              "trigger": 1
+            }
+          },
+          {
+            "id": "m2",
+            "kind": "lfo",
+            "values": {
+              "shape": 5,
+              "sync": 0,
+              "rate": 0.08,
+              "trigger": 1
+            }
+          },
+          {
+            "id": "m3",
+            "kind": "lfo",
+            "values": {
+              "shape": 5,
+              "sync": 0,
+              "rate": 0.13,
+              "trigger": 1
+            }
+          },
+          {
+            "id": "m4",
+            "kind": "lfo",
+            "values": {
+              "shape": 5,
+              "sync": 0,
+              "rate": 0.21,
+              "trigger": 1
+            }
+          }
+        ],
+        "routes": [
+          {
+            "id": "r1",
+            "source": "m1",
+            "via": null,
+            "target": "c1",
+            "key": "send.i1",
+            "amount": 0.7
+          },
+          {
+            "id": "r2",
+            "source": "m2",
+            "via": null,
+            "target": "c2",
+            "key": "send.i1",
+            "amount": 0.7
+          },
+          {
+            "id": "r3",
+            "source": "m3",
+            "via": null,
+            "target": "c3",
+            "key": "send.i1",
+            "amount": 0.7
+          },
+          {
+            "id": "r4",
+            "source": "m4",
+            "via": null,
+            "target": "c4",
+            "key": "send.i1",
+            "amount": 0.7
+          },
+          {
+            "id": "r5",
+            "source": "random",
+            "via": null,
+            "target": "amp",
+            "key": "pan",
+            "amount": 1
+          }
+        ],
+        "amp": {
+          "attack": 8,
+          "decay": 1,
+          "sustain": 1,
+          "release": 10,
+          "velocity": 0
+        },
+        "voice": {},
+        "effects": [
+          {
+            "id": "f1",
+            "kind": "haas",
+            "values": {
+              "time": 0.031,
+              "mix": 1
+            }
+          },
+          {
+            "id": "f2",
+            "kind": "width",
+            "values": {
+              "width": 2,
+              "mono": 20
+            }
+          }
+        ],
+        "sends": {
+          "a": 0.7,
+          "c": 0.9
+        }
+      }
+    }
+  ],
+  "mix": {
+    "strips": [
+      {
+        "values": {
+          "level": 0.2,
+          "pan": 0
+        }
+      },
+      {
+        "values": {
+          "level": 1,
+          "pan": 0
+        }
+      },
+      {
+        "values": {
+          "level": 0.06,
+          "pan": 0
+        }
+      }
+    ],
+    "buses": [
+      {
+        "id": "a",
+        "effects": [],
+        "values": {
+          "level": 1,
+          "pan": 0
+        }
+      },
+      {
+        "id": "b",
+        "effects": [],
+        "values": {
+          "level": 0,
+          "pan": 0
+        }
+      },
+      {
+        "id": "c",
+        "effects": [
+          {
+            "id": "e1",
+            "kind": "reverb",
+            "values": {
+              "size": 1,
+              "decay": 10,
+              "damp": 0.7,
+              "mix": 1
+            }
+          }
+        ],
+        "values": {
+          "level": 0.8,
+          "pan": 0
+        }
+      }
+    ],
+    "master": {
+      "effects": [],
+      "values": {
+        "level": 0.4
+      }
+    }
+  },
+  "song": {
+    "tempo": 30,
+    "swing": 0.5,
+    "meter": {
+      "count": 4,
+      "unit": 4
+    },
+    "loops": {
+      "t1": [
+        {
+          "steps": 4096,
+          "notes": [
+            {
+              "step": 0,
+              "key": 21,
+              "length": 4096,
+              "velocity": 0.8
+            }
+          ],
+          "lanes": []
+        }
+      ],
+      "t2": [
+        {
+          "steps": 4096,
+          "notes": [
+            {
+              "step": 0,
+              "key": 36,
+              "length": 4096,
+              "velocity": 0.8
+            },
+            {
+              "step": 0,
+              "key": 38,
+              "length": 4096,
+              "velocity": 0.8
+            },
+            {
+              "step": 0,
+              "key": 41,
+              "length": 4096,
+              "velocity": 0.8
+            },
+            {
+              "step": 0,
+              "key": 43,
+              "length": 4096,
+              "velocity": 0.8
+            },
+            {
+              "step": 0,
+              "key": 45,
+              "length": 4096,
+              "velocity": 0.8
+            },
+            {
+              "step": 0,
+              "key": 48,
+              "length": 4096,
+              "velocity": 0.8
+            },
+            {
+              "step": 0,
+              "key": 50,
+              "length": 4096,
+              "velocity": 0.8
+            },
+            {
+              "step": 0,
+              "key": 53,
+              "length": 4096,
+              "velocity": 0.8
+            }
+          ],
+          "lanes": []
+        }
+      ],
+      "t3": [
+        {
+          "steps": 4096,
+          "notes": [
+            {
+              "step": 0,
+              "key": 48,
+              "length": 4096,
+              "velocity": 0.8
+            },
+            {
+              "step": 0,
+              "key": 52,
+              "length": 4096,
+              "velocity": 0.8
+            },
+            {
+              "step": 0,
+              "key": 55,
+              "length": 4096,
+              "velocity": 0.8
+            },
+            {
+              "step": 0,
+              "key": 59,
+              "length": 4096,
+              "velocity": 0.8
+            }
+          ],
+          "lanes": []
+        }
+      ]
+    },
+    "off": {},
+    "scenes": [
+      {
+        "name": "Jupiter",
+        "loops": {
+          "t1": 0,
+          "t2": 0,
+          "t3": 0
+        }
+      }
+    ],
+    "scene": 0
+  }
+}

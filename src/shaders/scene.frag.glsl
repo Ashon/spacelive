@@ -1,0 +1,487 @@
+// Main HDR scene: a lensed black hole with its accretion disk and a small
+// moon, over procedural stars and the baked nebula cubemap.
+// World units: Schwarzschild radius = 1, black hole at the origin, disk in the y = 0 plane.
+#include "lib/common.glsl"
+
+uniform vec2 uRes;
+uniform float uTime;
+uniform vec3 uCamPos;
+uniform mat3 uCam;        // columns: right, up, forward
+uniform float uTanFov;
+uniform float uPixAngle;  // radians per pixel
+uniform samplerCube uEnv;
+uniform sampler3D uNoise;   // tileable gradient noise, see noiseTexture.ts
+uniform float uEnvTexel;  // radians per cubemap texel
+uniform vec3 uMoonPos;
+uniform float uMoonR;
+uniform float uSkyGain;   // per-shot sky exposure: tight shots stop down for the disk
+uniform float uDoppler;   // 0 = film look (no approaching/receding asymmetry), 1 = physical
+uniform float uHorizonGlow;
+uniform vec2 uJitter;        // sub-pixel offset of this frame, for temporal anti-aliasing
+uniform float uDustDetail;   // detail scale relative to sample spacing: lower = crisper but less stable in motion
+uniform float uLatticePhase; // per-frame shift of the dust sampling lattice, in cells
+
+out vec4 fragColor;
+
+
+// ---------------------------------------------------------------- stars
+
+// Equi-angular cube parameterisation of a direction: near-uniform cell size.
+vec3 cubeUv(vec3 d) {
+  vec3 a = abs(d);
+  vec2 uv;
+  float face;
+  if (a.x >= a.y && a.x >= a.z) { uv = d.yz / a.x; face = d.x > 0.0 ? 0.0 : 1.0; }
+  else if (a.y >= a.z)          { uv = d.xz / a.y; face = d.y > 0.0 ? 2.0 : 3.0; }
+  else                          { uv = d.xy / a.z; face = d.z > 0.0 ? 4.0 : 5.0; }
+  return vec3(atan(uv) * (4.0 / PI), face);
+}
+
+// One hashed star per cell. `toPixels` maps a sky-space offset back to screen
+// pixels, so stars stay point-like even where lensing stretches the sky.
+vec3 starLayer(vec3 cu, mat2 toPixels, float cells, float gain, float power, float fill, float seed) {
+  vec2 g = (cu.xy * 0.5 + 0.5) * cells;
+  vec2 id = floor(g);
+  vec2 f = g - id;
+  vec3 h2 = hash33(vec3(id.yx + 7.0, cu.z * 5.0 + seed + 3.0));
+  if (h2.z > fill) return vec3(0.0);
+  vec3 h = hash33(vec3(id, cu.z * 13.0 + seed));
+
+  vec2 px = toPixels * ((f - (0.2 + 0.6 * h.xy)) * (2.0 / cells));
+  float I = exp(-0.5 * dot(px, px) / 0.64);
+  vec3 tint = mix(vec3(1.0, 0.62, 0.38), vec3(0.55, 0.74, 1.0), h2.x);
+  tint = mix(tint, vec3(1.0), 0.35);
+  return tint * (pow(h.z, power) * gain * I);
+}
+
+// cu: cubeUv of the escape direction, jx/jy: its screen-space derivatives.
+// `calm` (0..1) is how strongly the ray was bent: lensed sky is blurred and
+// dimmed so the warped nebula reads as a soft glow instead of busy smears.
+vec3 sky(vec3 d, vec3 cu, vec2 jx, vec2 jy, float calm) {
+  float det = jx.x * jy.y - jx.y * jy.x;
+  float nominal = uPixAngle * (4.0 / PI);
+  float area = abs(det) / (nominal * nominal);   // sky area per pixel, 1 = unlensed
+  float lod = clamp(0.5 * log2(max(area, 1e-6)) + log2(uPixAngle / uEnvTexel), 0.0, 7.0);
+  vec4 neb = textureLod(uEnv, d, min(lod + calm * 5.0, 7.0));
+  neb.rgb *= mix(1.0, 0.16, calm);
+
+  // Derivatives are meaningless across cube-face seams and occlusion edges.
+  if (area < 0.02 || area > 40.0) return neb.rgb;
+  mat2 toPixels = mat2(jy.y, -jx.y, -jy.x, jx.x) / det;
+  float flux = min(1.0 / area, 2.5);             // lensing magnification brightens point sources
+
+  vec3 st = starLayer(cu, toPixels, 26.0, 20.0, 5.0, 0.5, 1.0);
+  st += starLayer(cu, toPixels, 64.0, 1.8, 6.0, 0.45, 17.0);
+#if STAR_LAYERS > 2
+  st += starLayer(cu, toPixels, 110.0, 0.32, 4.0, 0.7, 41.0);
+#endif
+  return neb.rgb + st * flux * mix(0.1, 1.0, neb.a) * mix(1.0, 0.55, calm);
+}
+
+// ---------------------------------------------------------------- black hole
+
+const float DISK_IN = 2.8;
+const float DISK_OUT = 15.0;
+const float DISK_TEMP = 4700.0;
+const float BH_FAR = 30.0;
+const float DISK_FALL = 2.4;
+const float DOF_NEAR = 0.5;         // dust closer than this to the camera is fully out of focus
+const float DOF_FAR = 3.2;          // dust beyond this is in focus        // vertical gas profile: exp(-DISK_FALL * (y/H)^2)
+const float DISK_SPACING = 0.13;  // widest distance between volume samples
+const float DISK_LOD = 0.042;     // sample spacing per unit of distance from the camera
+const float DISK_ZSTEP = 0.2;    // height between sample levels, in slab half-thicknesses
+const vec3 CORE_LIGHT = vec3(1.0, 0.84, 0.66);
+
+// Level of detail for the dust. Volume samples sit on a fixed lattice along
+// the ray: DISK_NEAR_SPACING apart next to the camera, then growing in
+// proportion to distance, then DISK_SPACING apart. lodCoord() maps distance
+// travelled to a sample index and lodDist() maps it back.
+//
+// The lattice depends only on distance, never on what the ray has hit, so
+// neighbouring pixels sample at matching places. Placing samples per pixel
+// (jitter, density-driven strides) turned into crawling edges in motion.
+const float LOD_D0 = DISK_NEAR_SPACING / DISK_LOD;
+const float LOD_D1 = DISK_SPACING / DISK_LOD;
+const float LOD_U0 = 1.0 / DISK_LOD;
+
+float lodCoord(float d) {
+  if (d <= LOD_D0) return d / DISK_NEAR_SPACING;
+  if (d <= LOD_D1) return LOD_U0 + log(d / LOD_D0) / DISK_LOD;
+  return LOD_U0 + log(LOD_D1 / LOD_D0) / DISK_LOD + (d - LOD_D1) / DISK_SPACING;
+}
+
+float lodDist(float u) {
+  float u1 = LOD_U0 + log(LOD_D1 / LOD_D0) / DISK_LOD;
+  if (u <= LOD_U0) return u * DISK_NEAR_SPACING;
+  if (u <= u1) return LOD_D0 * exp((u - LOD_U0) * DISK_LOD);
+  return LOD_D1 + (u - u1) * DISK_SPACING;
+}
+
+// Half-thickness of the gas slab: thin near the hole, flaring outwards.
+float diskH(float r) {
+  return 0.02 + 0.015 * r;
+}
+
+// Antiderivative of the vertical gas profile, in units of H.
+float diskColumn(float vz) {
+  float x = vz * sqrt(DISK_FALL);
+  float x2 = x * x;
+  float erfx = sign(x) * sqrt(1.0 - exp(-x2 * (1.2732395 + 0.147 * x2) / (1.0 + 0.147 * x2)));
+  return erfx * 0.8862269 / sqrt(DISK_FALL);
+}
+
+// Baked gradient noise with Hermite-smoothed texel interpolation: plain
+// trilinear filtering leaves visible creases once the result is thresholded.
+float tnoise(vec3 p) {
+  vec3 t = p * (NOISE_INV_PERIOD * 128.0) - 0.5;
+  vec3 i = floor(t);
+  vec3 f = t - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return texture(uNoise, (i + f + 0.5) / 128.0).r * 2.07;
+}
+
+// Sheared filaments: every octave stretches further along the orbit.
+// `footR` is the radial distance one sample stands for; octaves finer than
+// that are dropped instead of aliasing into moire along the ray.
+//
+// The whole field orbits as one body, so it never winds up and needs no
+// periodic reset. Octaves differ in rate only by a sliver: enough for the
+// pattern to evolve over minutes, not enough for layers to visibly slide
+// through each other, which read as churning rather than rotation.
+float diskStreaks(float r, float ang, float vz, float footR, int octaves) {
+  vec3 f = vec3(1.0);
+  float a = 0.5;
+  float s = 0.0;
+  for (int i = 0; i < octaves; i++) {
+    float lambda = 1.0 / (1.9 * f.x);
+    // Full strength while a wavelength spans 4 samples, gone below 1.5 (Nyquist margin).
+    float w = saturate((lambda / footR - 2.0) / 2.0);
+    if (w <= 0.0) break;
+    float ai = ang - uTime * (0.018 + 0.0012 * float(i));
+    vec3 q = vec3(r * 1.9 + vz * 0.25, cos(ai) * 2.1, sin(ai) * 2.1);
+    s += a * w * tnoise(q * f + float(i) * 17.3);
+    f *= vec3(2.5, 1.75, 1.75);
+    a *= 0.58;
+  }
+  return s;
+}
+
+// Isotropic billows in the co-rotating frame, from cloud-sized lumps down to
+// grit a few hundredths of a unit across. `foot` is the distance one sample
+// stands for: it is small next to the camera and grows with distance, so this
+// loop is the dust's level of detail. Far samples stop after an octave or two;
+// only the handful right in front of the lens pay for all of them.
+const float RIDGE_MEAN = 0.354;  // average of 1 - 2|noise| for the baked noise
+float diskClumps(float r, float ang, float y, float foot) {
+  vec3 e = vec3(r * cos(ang), y * 1.6, r * sin(ang));
+  float a = 0.5;
+  float f = 1.0;
+  float s = 0.0;
+  for (int i = 0; i < DISK_CLUMP_OCT; i++) {
+    float lambda = 0.30 / f;
+    float w = saturate((lambda / foot - 1.4) / 1.6);
+    // Ridged noise is not zero-mean. An octave that is filtered out must
+    // still contribute its average, or the dust would thin out with distance
+    // and visibly change density wherever the level of detail changes.
+    if (w <= 0.0) { s += a * RIDGE_MEAN; f *= 2.35; a *= 0.66; continue; }
+    s += a * mix(RIDGE_MEAN, 1.0 - 2.0 * abs(tnoise(e * (3.3 * f) + float(i) * 9.1)), w);
+    f *= 2.35;
+    a *= 0.66;
+  }
+  return s;
+}
+
+// Emission (rgb, per unit length) and extinction (a) of the disk at c.
+// `vert` is the vertical profile already averaged over the sample's span.
+// `vz` is the sample's height above the local midplane, in units of H.
+vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
+  float r = length(c.xz);
+  float x = (r - DISK_IN) / (DISK_OUT - DISK_IN);
+  if (x <= 0.0 || x >= 1.0) return vec4(0.0);
+  float H = diskH(r);
+  // The inner edge thins out gradually: gas past the last stable orbit
+  // drains inwards rather than stopping at a wall.
+  float radial = smoothstep(0.0, 0.14, x) * pow(1.0 - x, 0.9);
+  // Billows can stand up to 1.6x taller than the mean slab (see `puff` below).
+  if (radial * pow(vert, 0.39) < 0.0005) return vec4(0.0);
+  float ang = atan(c.z, c.x);
+  float spin = uTime * 0.018;
+
+  float n = diskStreaks(r, ang, vz, footR, DISK_OCT);
+  // Billows only matter where the filaments leave the outcome open: skip them
+  // where the gas is certainly empty or certainly solid.
+  float grit = 0.0;
+  if (n > -0.95 && n < 1.3) {
+    grit = diskClumps(r, ang - spin, vz * H, foot);
+    n += 0.85 * grit;
+  }
+
+  // Trailing two-armed spiral density wave + concentric gaps.
+  float spiral = 0.72 + 0.28 * sin(2.0 * (ang - spin * 1.3) + 5.5 * log(r));
+  float rings = 0.6 + 0.4 * n1(r * 2.1 + 3.0);
+  float clump = smoothstep(-0.1, 0.45, n);
+  // Dense clumps billow higher than the thin gas between them, so the top of
+  // the disk is a lumpy cloud deck rather than a flat sheet.
+  float tall = 0.7 + 0.9 * clump;
+  float puff = pow(vert, 1.0 / (tall * tall));
+  float dens = (0.003 + 2.6 * clump * clump * clump) * spiral * rings * radial * puff / H;
+
+  // Relativistic beaming + gravitational redshift.
+  float beta = sqrt(0.5 / r);
+  vec3 vd = normalize(vec3(-c.z, 0.0, c.x));
+  vec3 view = -normalize(v);
+  float dop = sqrt(1.0 - beta * beta) / (1.0 - beta * dot(vd, view));
+  // The Interstellar renders left these shifts out (their Fig. 15a/16): the
+  // physically lopsided disk reads as a lighting error. uDoppler dials them back in.
+  float g = mix(1.0, dop * sqrt(max(1.0 - 1.0 / r, 0.0)), uDoppler);
+  float g3 = g * g * g;
+  float g4 = g3 * g;   // bolometric intensity of an optically thick emitter scales as g^4
+
+  // Thermal glow: only the inner gas is hot enough to shine by itself.
+  float heat = 0.22 + 1.9 * clump * clump;
+  // Near-uniform blackbody, as in the film's cooled 4500 K disk, warming only
+  // slightly towards the inner edge.
+  float temp = DISK_TEMP * (1.0 + 0.32 * pow(DISK_IN / r, 1.2)) * g * (0.92 + 0.16 * clump);
+  vec3 em = blackbody(temp) * mix(vec3(1.0, 0.7, 0.45), vec3(1.0), smoothstep(7.0, 3.2, r)) * pow(DISK_IN / r, 4.2) * g4 * heat * 11.0;
+
+  // Everything further out is dust lit by that core. Core light has to cross
+  // the whole inner disk, so it only survives in the thin skin above and
+  // below the slab; clumps standing between a point and the hole put it in
+  // shadow. The result is a dark dust lane with lit billows on top.
+  // Gas too thin to scatter anything visible skips the lighting taps entirely.
+  if (dens < 0.012) return vec4(em * dens, dens * 6.5);
+  float inward = diskStreaks(r - (0.22 + 0.035 * r), ang, vz, footR, 2);
+  float occ = smoothstep(-0.1, 0.45, inward + 0.5 * (n - inward));
+  // Up close, shade the grit itself: a second tap a short way towards the
+  // hole tells which side of each grain faces the light.
+  float relief = 1.0;
+  float reliefAmt = saturate((0.03 - foot) / 0.015);
+  if (reliefAmt > 0.0) {
+    float towards = diskClumps(r - 0.05, ang - spin, vz * H, foot * 2.5);
+    relief = mix(1.0, clamp(exp(-3.0 * (towards - grit)), 0.3, 2.0), reliefAmt);
+  }
+  float occTall = 0.7 + 0.9 * occ;
+  float column = pow(vert, 1.0 / (occTall * occTall)) * (0.03 + occ * occ * occ);
+  float shadow = exp(-55.0 * column - 1.2 * clump * clump);
+  float cosS = dot(normalize(c), view);
+  float phase = 0.3 + 1.3 * hg(cosS, 0.6) + 0.5 * hg(cosS, -0.3);
+  vec3 scat = CORE_LIGHT * vec3(1.0, 0.56, 0.26) * (2600.0 * pow(r, -3.0)) * phase * shadow * relief * g3;
+
+  return vec4((em + scat) * dens, dens * 6.5);
+}
+
+// Small moon caught in the light of the disk; traced inside the geodesic loop
+// so lensing and ordering against the disk stay correct from every shot.
+vec3 shadeMoon(vec3 pos, vec3 v) {
+  vec3 n = normalize(pos - uMoonPos);
+  vec3 L = normalize(-pos);
+  float ndl = dot(n, L);
+  float rim = pow(1.0 - saturate(dot(n, -normalize(v))), 4.0);
+  vec3 light = CORE_LIGHT * (60.0 / dot(pos, pos));
+  float tex = 0.75 + 0.5 * fbm(n * 5.0 + 3.0, 3);
+  return vec3(0.075, 0.07, 0.066) * tex * light * (saturate(ndl) + 0.25 * rim * smoothstep(-0.4, 0.3, ndl)) + CORE_LIGHT * 0.012 * rim;
+}
+
+// Integrates a photon path through the Schwarzschild field.
+// Accumulates the disk into col/T and returns the escape direction.
+// `shadow` returns how much of the pixel looks straight into the hole.
+// `nearDust` returns how much of the pixel is covered by dust right in front of the lens.
+void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 dir, out float shadow, out float nearDust) {
+  nearDust = 0.0;
+  float nearLight = 0.0;   // luminance contributed by that near dust
+  vec3 p = ro;
+  vec3 v = rd;
+  vec3 hv = cross(p, v);
+  float h2 = dot(hv, hv);
+  bool captured = false;
+  bool escaped = false;
+  float haze = 0.0;
+  float rimGlow = 0.0;
+  float order = 0.0;   // times the ray has crossed the disk plane
+  float travel = 0.0;   // path length from the camera
+
+  for (int i = 0; i < BH_STEPS; i++) {
+    float r2 = dot(p, p);
+    if (r2 < 1.0) { captured = true; break; }
+    float r = sqrt(r2);
+    if (r > BH_FAR && dot(p, v) > 0.0) { escaped = true; break; }
+
+    // Finer steps near the photon sphere keep the photon ring crisp.
+    float dt = max(0.025, 0.085 * (r - 0.8));
+    // Leapfrog (kick-drift-kick): second-order, so neighbouring pixels that
+    // take different step counts still land on the same bent path. First-order
+    // stepping showed up as stair-steps along lensed edges.
+    vec3 vh = v + (-1.5 * h2 / (r2 * r2 * r)) * p * (0.5 * dt);
+    vec3 pn = p + vh * dt;
+    float rn2 = dot(pn, pn);
+    v = vh + (-1.5 * h2 / (rn2 * rn2 * sqrt(rn2))) * pn * (0.5 * dt);
+
+    float shell = (r - 1.5) / 0.13;
+    rimGlow += exp(-shell * shell) * dt * T;
+
+    // Moon: clip this step where it enters the sphere.
+    bool moon = false;
+    vec3 mo = p - uMoonPos;
+    vec3 sd = pn - p;
+    float sl = length(sd);
+    float mb = dot(mo, sd) / sl;
+    float mh = mb * mb - (dot(mo, mo) - uMoonR * uMoonR);
+    if (mh > 0.0) {
+      float mt = -mb - sqrt(mh);
+      if (mt > 0.0 && mt < sl) {
+        pn = p + sd * (mt / sl);
+        moon = true;
+      }
+    }
+
+    if (p.y * pn.y < 0.0) order += 1.0;
+    float ra = length(p.xz);
+    float rb = length(pn.xz);
+    if (min(ra, rb) < DISK_OUT && max(ra, rb) > DISK_IN) {
+      // Clip the step to the gas slab and integrate emission/absorption inside it.
+      float H = diskH(max(ra, rb)) * 1.9;
+      float dy = pn.y - p.y;
+      float ta = 0.0;
+      float tb = abs(p.y) < H ? 1.0 : 0.0;
+      if (abs(dy) > 1e-6) {
+        float e0 = (-H - p.y) / dy;
+        float e1 = (H - p.y) / dy;
+        ta = clamp(min(e0, e1), 0.0, 1.0);
+        tb = clamp(max(e0, e1), 0.0, 1.0);
+      }
+      if (tb > ta) {
+        vec3 seg = pn - p;
+        float segLen = length(seg);
+        float Hm = diskH(0.5 * (ra + rb));
+        // A pixel that meets the disk at a shallow angle (the lensed arcs) is
+        // smeared across a wide range of radii; filter for that, not just for
+        // the pixel's size, or neighbouring pixels alias into combs.
+        float graze = min(length(v) / max(abs(v.y), 1e-3), 14.0);
+        float radialShare = abs(rb - ra) / max(length(pn.xz - p.xz), 1e-4);
+        float radialPerLen = abs(rb - ra) / max(segLen, 1e-4);
+
+        float subringFade = order < 1.5 ? 1.0 : (order < 2.5 ? 0.35 : 0.06);
+        float da = travel + segLen * ta;
+        float db = travel + segLen * tb;
+        // The lattice slides by a fraction of a cell each frame (uLatticePhase),
+        // the same for every pixel, so accumulated frames cover the gaps between samples.
+        float u = lodCoord(da) - uLatticePhase;
+        float ub = lodCoord(db) - uLatticePhase;
+        float dcur = da;
+        float za = (p.y + dy * ta) / Hm;
+        float ca = diskColumn(za);
+        // Height (in half-thicknesses) gained per unit of distance along the ray.
+        float zSlope = dy / (Hm * segLen);
+        for (int k = 0; k < DISK_MAX_SAMPLES; k++) {
+          // Advance to the next lattice point, or to the end of this stretch.
+          float un = (k == DISK_MAX_SAMPLES - 1) ? ub : min(floor(u) + 1.0, ub);
+          float dn = un >= ub ? db : lodDist(un + uLatticePhase);
+          // Also stop at fixed height levels inside the slab. Density and
+          // lighting change fastest with height (the lit skin is thin), and
+          // these levels belong to the disk, not the camera: dust orbits
+          // along them, so what each sample sees does not change as it turns.
+          float zStop = 1e9;   // set when this span ends exactly on a height level
+          if (k < DISK_MAX_SAMPLES - 1 && abs(zSlope) > 1e-4) {
+            float level = zSlope > 0.0 ? (floor(za / DISK_ZSTEP) + 1.0) * DISK_ZSTEP
+                                       : (ceil(za / DISK_ZSTEP) - 1.0) * DISK_ZSTEP;
+            float dz = dcur + (level - za) / zSlope;
+            if (dz < dn) { dn = max(dz, dcur); un = lodCoord(dn) - uLatticePhase; zStop = level; }
+          }
+          float len = dn - dcur;
+          float dm = 0.5 * (dcur + dn);
+
+          // Integrate the vertical falloff analytically across each span,
+          // so a thin slab never bands however few samples cross it.
+          // Land exactly on the level: a rounded neighbour would be found again
+          // next iteration and burn the sample budget on zero-length spans.
+          float zb = zStop < 1e8 ? zStop : (p.y + dy * (ta + (dn - da) / segLen)) / Hm;
+          float cb = diskColumn(zb);
+          float zm = 0.5 * (za + zb);
+          float vert = abs(zb - za) > 1e-3 ? (cb - ca) / (zb - za) : exp(-DISK_FALL * zm * zm);
+
+          // Detail is filtered by the lattice spacing at this distance, not by
+          // the length of this particular span: spans cut short by a step or
+          // slab boundary must not suddenly show finer noise than their neighbours.
+          float pixFoot = dm * uPixAngle;
+          float foot = max(clamp(dm * DISK_LOD, DISK_NEAR_SPACING, DISK_SPACING), pixFoot);
+          float footR = max(foot * radialPerLen, pixFoot * max(1.0, graze * radialShare));
+          vec4 e = diskSample(p + seg * (ta + (dm - da) / segLen), v, vert, zm, footR, max(foot * uDustDetail, pixFoot * 2.0));
+          // Images of the disk formed after two or more passes around the
+          // hole are rings thinner than a pixel. Sampled one ray per pixel
+          // they turn into a string of bright beads, so fade their emission.
+          e.rgb *= subringFade;
+          float tr = exp(-e.a * len);
+          col += T * e.rgb * (1.0 - tr) / max(e.a, 1e-3);
+          // Coverage by dust close to the camera drives the depth-of-field blur.
+          float nearW = smoothstep(DOF_FAR, DOF_NEAR, dm);
+          nearDust += T * (1.0 - tr) * nearW;
+          nearLight += T * dot(e.rgb, vec3(0.3, 0.6, 0.1)) * (1.0 - tr) / max(e.a, 1e-3) * nearW;
+          T *= tr;
+          u = un;
+          dcur = dn;
+          za = zb;
+          ca = cb;
+          if (T < 0.012 || un >= ub) break;
+        }
+        if (T < 0.012) { T = 0.0; escaped = true; break; }
+      }
+
+      // Tenuous hot gas above and below the slab: a soft volumetric glow.
+      float fall = smoothstep(DISK_OUT, DISK_IN * 1.4, rb) * smoothstep(1.3, DISK_IN, rb);
+      haze += exp(-abs(pn.y) / (0.12 + 0.14 * rb)) * fall * dt * T / (rb * rb) * pow(max(1.0 - 1.0 / length(pn), 0.0), 1.5);
+    }
+
+    travel += length(pn - p);
+    if (moon) {
+      col += T * shadeMoon(pn, v);
+      T = 0.0;
+      escaped = true;
+      break;
+    }
+    p = pn;
+  }
+
+  // Hot gas between the camera and the hole glows in front of the shadow
+  // whether or not the ray goes on to fall in, so it is not masked out.
+  col += CORE_LIGHT * vec3(1.0, 0.62, 0.36) * haze * 0.55;
+  // Artistic licence: a faint cold shell at the photon sphere. Rays grazing it
+  // travel furthest through it, so it gathers into a thin rim around the shadow.
+  col += vec3(0.42, 0.60, 1.0) * rimGlow * uHorizonGlow * 0.016;
+  // A ray still circling when the step budget runs out is at the photon
+  // sphere. Treating it as captured keeps the shadow's edge clean; letting it
+  // sample the sky scattered bright specks along the photon ring.
+  if (!escaped) captured = true;
+  // Blur a pixel only as far as near dust actually makes up what is seen
+  // there. Thin dust in front of something bright must not smear that
+  // background across the frame.
+  nearDust *= saturate(nearLight / (dot(col, vec3(0.3, 0.6, 0.1)) + 1e-4));
+  shadow = captured ? T : 0.0;
+  if (captured) T = 0.0;
+  dir = normalize(v);
+}
+
+// ---------------------------------------------------------------- main
+
+void main() {
+  vec2 uv = ((gl_FragCoord.xy + uJitter) * 2.0 - uRes) / uRes.y;
+  vec3 rd = normalize(uCam * vec3(uv * uTanFov, 1.0));
+  vec3 ro = uCamPos;
+
+  vec3 col = vec3(0.0);
+  float T = 1.0;
+  vec3 dir;
+  float shadow;
+  float nearDust;
+  traceBlackHole(ro, rd, col, T, dir, shadow, nearDust);
+
+  vec3 cu = cubeUv(dir);
+  vec2 jx = dFdx(cu.xy);
+  vec2 jy = dFdy(cu.xy);
+  float calm = smoothstep(0.015, 0.4, 1.0 - dot(rd, dir));
+  // Derivatives are taken above, outside the branch.
+  if (T > 0.004) col += T * uSkyGain * sky(dir, cu, jx, jy, calm);
+
+  // Alpha feeds the lens pass: positive = near-dust coverage (depth of
+  // field), negative = looking into the hole's shadow (flare hold-back).
+  fragColor = vec4(clamp(col, 0.0, 4000.0), shadow > 0.0 ? -shadow : nearDust);
+}

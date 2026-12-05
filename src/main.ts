@@ -1,0 +1,210 @@
+import { loadConfig, THEMES, type Config } from './config';
+import { Renderer } from './render/renderer';
+import { Ambience } from './audio/ambience';
+import { Scopes } from './audio/scopes';
+import { THEMES as THEME_TABLE } from './config';
+import { Telemetry } from './telemetry';
+import { createControls } from './ui';
+
+const canvas = document.getElementById('c') as HTMLCanvasElement;
+const errBox = document.getElementById('err') as HTMLDivElement;
+
+const cfg: Config = loadConfig();
+let renderer: Renderer | null = null;
+
+function showError(e: unknown): void {
+  errBox.hidden = false;
+  errBox.textContent = `SpaceLive failed to start:\n${e instanceof Error ? e.message : String(e)}`;
+  console.error(e);
+}
+
+function resize(): void {
+  renderer?.resize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio || 1);
+}
+
+/** (Re)creates the renderer; needed whenever quality, theme or seed changes. */
+function build(): void {
+  try {
+    renderer?.dispose();
+    renderer = null;
+    renderer = new Renderer(canvas, cfg);
+    errBox.hidden = true;
+    resize();
+  } catch (e) {
+    showError(e);
+  }
+}
+
+// ---- pointer parallax (eased, so the camera never snaps)
+let pointerTX = 0, pointerTY = 0, pointerX = 0, pointerY = 0;
+window.addEventListener('pointermove', (e) => {
+  pointerTX = (e.clientX / window.innerWidth) * 2 - 1;
+  pointerTY = -((e.clientY / window.innerHeight) * 2 - 1);
+});
+
+// ---- frame loop
+let simTime = cfg.time;
+let last = 0;
+let paused = false;
+
+function frame(now: number): void {
+  requestAnimationFrame(frame);
+  if (paused || document.hidden || !renderer) {
+    last = 0;
+    return;
+  }
+  if (last === 0) last = now - 16.7;
+  const elapsed = now - last;
+  // Frame cap: skip this refresh if the next slot has not arrived yet.
+  const interval = cfg.fps > 0 ? 1000 / cfg.fps : 0;
+  if (interval > 0 && elapsed < interval - 2) return;
+  // Carry the overshoot into the next slot. Restarting the clock at `now`
+  // rounds every frame up to a whole display refresh, so a 24 fps cap on a
+  // 60 Hz screen would settle at 20 fps instead of averaging 24.
+  last = interval > 0 && elapsed < interval * 2 ? now - (elapsed - interval) : now;
+  tick(elapsed);
+}
+
+/** Advances the animation by `elapsed` milliseconds and draws one frame. */
+function tick(elapsed: number): void {
+  if (!renderer) return;
+  const dt = Math.min(elapsed, 100);
+
+  if (!cfg.still) simTime += (dt / 1000) * cfg.speed;
+  const ease = 1 - Math.exp(-dt / 600);
+  const px = cfg.parallax ? pointerTX : 0;
+  const py = cfg.parallax ? pointerTY : 0;
+  pointerX += (px - pointerX) * ease;
+  pointerY += (py - pointerY) * ease;
+
+  try {
+    renderer.render(simTime, dt, pointerX, pointerY);
+  } catch (e) {
+    showError(e);
+    renderer = null;
+    return;
+  }
+
+  if (cfg.scopes && cfg.sound && panelsShown) scopes.draw(ambience, dt);
+
+  if (cfg.debug && panelsShown) telemetry.update(elapsed, renderer.stats, ambience.status());
+}
+
+window.addEventListener('resize', resize);
+// Moving the window between an SDR and an HDR display changes the output path.
+matchMedia('(dynamic-range: high)').addEventListener('change', build);
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  renderer = null;
+});
+canvas.addEventListener('webglcontextrestored', build);
+
+// ---- wallpaper host integration
+
+interface WallpaperProps {
+  [key: string]: { value: unknown } | undefined;
+}
+
+/** Applies host-supplied settings; returns true when a rebuild is required. */
+function applySetting(key: string, value: unknown): boolean {
+  switch (key) {
+    case 'quality':
+      if (typeof value === 'string' && value !== cfg.quality) {
+        cfg.quality = value as Config['quality'];
+        return true;
+      }
+      return false;
+    case 'theme':
+      if (typeof value === 'string' && value in THEMES && value !== cfg.theme) {
+        cfg.theme = value;
+        return true;
+      }
+      return false;
+    case 'seed':
+      if (Number(value) !== cfg.seed) {
+        cfg.seed = Number(value) || 0;
+        return true;
+      }
+      return false;
+    case 'fps':
+      cfg.fps = Math.max(0, Number(value) || 0);
+      return false;
+    case 'exposure':
+      cfg.exposure = Math.max(0.1, Number(value) || 1);
+      return false;
+    case 'speed':
+      cfg.speed = Math.max(0, Number(value) || 0);
+      return false;
+    case 'parallax':
+      cfg.parallax = Boolean(value);
+      return false;
+    default:
+      return false;
+  }
+}
+
+const host = window as unknown as Record<string, unknown>;
+
+// Wallpaper Engine
+host.wallpaperPropertyListener = {
+  applyUserProperties(props: WallpaperProps) {
+    let rebuild = false;
+    for (const [k, p] of Object.entries(props)) if (p) rebuild = applySetting(k, p.value) || rebuild;
+    if (rebuild) build();
+  },
+  applyGeneralProperties(props: { fps?: number }) {
+    if (props.fps) cfg.fps = props.fps;
+  },
+  setPaused(isPaused: boolean) {
+    paused = isPaused;
+    syncSound();
+  },
+};
+
+// Lively Wallpaper
+host.livelyPropertyListener = (name: string, value: unknown) => {
+  if (applySetting(name, value)) build();
+};
+host.livelyWallpaperPlaybackChanged = (data: string) => {
+  try {
+    paused = Boolean(JSON.parse(data).IsPaused);
+    syncSound();
+  } catch {
+    /* malformed host message: keep playing */
+  }
+};
+
+const ambience = new Ambience();
+// The panels take one accent from the theme, softened towards warm white so
+// it reads as instrument lighting rather than a highlight colour.
+const themeAccent = (THEME_TABLE[cfg.theme] ?? THEME_TABLE.abyss).accent;
+const hudAccent = themeAccent.map((c, i) => c * 0.5 + [0.93, 0.86, 0.76][i] * 0.5) as [number, number, number];
+document.documentElement.style.setProperty('--hud-accent', `rgb(${hudAccent.map((c) => Math.round(c * 255)).join(' ')})`);
+const telemetry = new Telemetry(document.getElementById('dock') as HTMLDivElement);
+const scopes = new Scopes(hudAccent, telemetry.audioHost);
+let panelsShown = true;
+const syncSound = (): void => {
+  telemetry.setVisible(cfg.debug && panelsShown, cfg.scopes && cfg.sound && panelsShown);
+  ambience.setVolume(cfg.volume);
+  ambience.setEnabled(cfg.sound);
+  ambience.setHeld(paused || document.hidden);
+};
+document.addEventListener('visibilitychange', syncSound);
+
+build();
+syncSound();
+if (cfg.ui) {
+  // H hides the control panel and the audio panel together.
+  // H hides the control panel and the audio panel together.
+  createControls(cfg, build, syncSound, (visible) => {
+    panelsShown = visible;
+    syncSound();
+  });
+}
+if (cfg.capture) {
+  // Offline capture: nothing runs by itself. A recorder calls this once per
+  // output frame, so the clip is exactly 60 fps however long a frame takes.
+  (window as unknown as Record<string, unknown>).__spaceliveStep = () => tick(1000 / 60);
+} else {
+  requestAnimationFrame(frame);
+}

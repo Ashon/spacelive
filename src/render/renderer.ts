@@ -1,0 +1,407 @@
+import { PRESETS, THEMES, resolveQuality, type Config, type QualityName, type QualityPreset } from '../config';
+import { Program } from '../gl/program';
+import { createTarget, destroyTarget, pickFormats, type HdrFormats, type Target } from '../gl/target';
+import { computeCamera } from '../scene/camera';
+import { MOON } from '../scene/layout';
+import { DynRes } from './dynres';
+import { NebulaBaker } from './nebula';
+import { createNoiseTexture, NOISE_PERIOD } from './noiseTexture';
+
+/** HDR canvas API (WebGL drawing buffer storage + tone mapping); not in lib.dom yet. */
+interface HdrCanvasApi {
+  drawingBufferStorage?: (internalFormat: number, width: number, height: number) => void;
+  drawingBufferToneMapping?: (options: { mode: 'standard' | 'extended' }) => void;
+}
+
+interface TimerExt {
+  TIME_ELAPSED_EXT: number;
+  GPU_DISJOINT_EXT: number;
+}
+
+export interface Stats {
+  quality: QualityName;
+  canvasW: number;
+  canvasH: number;
+  sceneW: number;
+  sceneH: number;
+  scale: number;
+  gpuMs: number | null;
+  bakeProgress: number;
+  hdrOutput: boolean;
+}
+
+const FADE_IN_SECONDS = 3.5;
+
+/** Sub-pixel offsets (Halton 2,3), one per frame, for temporal anti-aliasing. */
+const JITTER: [number, number][] = Array.from({ length: 8 }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5]);
+/** Shift of the dust sampling lattice per frame, ordered to cover a cell evenly. */
+const LATTICE_PHASE = [0, 4, 2, 6, 1, 5, 3, 7].map((k) => k / 8);
+
+function halton(index: number, base: number): number {
+  let f = 1;
+  let r = 0;
+  for (let i = index; i > 0; i = Math.floor(i / base)) {
+    f /= base;
+    r += f * (i % base);
+  }
+  return r;
+}
+
+export class Renderer {
+  readonly quality: QualityName;
+
+  private readonly gl: WebGL2RenderingContext;
+  private readonly preset: QualityPreset;
+  private readonly formats: HdrFormats;
+  private readonly vao: WebGLVertexArrayObject;
+  private readonly baker: NebulaBaker;
+  private readonly noise: WebGLTexture;
+  private readonly scene: Program;
+  private readonly down: Program;
+  private readonly up: Program;
+  private readonly streak: Program;
+  private readonly composite: Program;
+  private readonly taa: Program;
+  private readonly dynres: DynRes;
+
+  private sceneTarget: Target | null = null;
+  /** Ping-pong pair holding the temporally accumulated scene. */
+  private history: Target[] = [];
+  private historyValid = false;
+  private prevCam: number[] | null = null;
+  /** Smoothed frame time, used to scale temporal effects with the real frame rate. */
+  private frameMs = 16.7;
+  private bloom: Target[] = [];
+  private streakA: Target | null = null;
+  private streakB: Target | null = null;
+  /** Scene scale implied by the pixel cap, before dynamic resolution. */
+  private capScale = 1;
+
+  private readonly timerExt: TimerExt | null;
+  private activeQuery: WebGLQuery | null = null;
+  private pendingQuery: WebGLQuery | null = null;
+  private gpuMs: number | null = null;
+
+  /** True when the backbuffer is float and the display shows values above SDR white. */
+  private readonly hdrOutput: boolean;
+
+  private frame = 0;
+  private fadeClock = 0;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly cfg: Config,
+  ) {
+    const gl = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: false,
+    });
+    if (!gl) throw new Error('WebGL2 is not available on this device.');
+    this.gl = gl;
+
+    this.quality = resolveQuality(cfg, gl);
+    this.preset = PRESETS[this.quality];
+    this.formats = pickFormats(gl);
+    this.timerExt = gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExt | null;
+    this.hdrOutput = this.enableHdrOutput();
+
+    this.vao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.vao);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+
+    const theme = THEMES[cfg.theme] ?? THEMES.abyss;
+    const p = this.preset;
+    this.baker = new NebulaBaker(gl, p, this.formats.scene, theme, cfg.seed);
+
+    this.noise = createNoiseTexture(gl);
+
+    const vs = 'fullscreen.vert.glsl';
+    this.scene = new Program(gl, vs, 'scene.frag.glsl', {
+      BH_STEPS: p.bhSteps,
+      DISK_OCT: p.diskOctaves,
+      DISK_MAX_SAMPLES: p.diskMaxSamples,
+      DISK_NEAR_SPACING: p.diskNearSpacing.toFixed(4),
+      DISK_CLUMP_OCT: p.diskClumpOctaves,
+      NOISE_INV_PERIOD: (1 / NOISE_PERIOD).toFixed(6),
+      STAR_LAYERS: p.starLayers,
+    });
+    this.down = new Program(gl, vs, 'bloom_down.frag.glsl');
+    this.up = new Program(gl, vs, 'bloom_up.frag.glsl');
+    this.streak = new Program(gl, vs, 'streak.frag.glsl');
+    this.composite = new Program(gl, vs, 'composite.frag.glsl');
+    this.taa = new Program(gl, vs, 'taa.frag.glsl');
+
+    this.scene
+      .use()
+      .f3('uMoonPos', MOON.pos)
+      .f1('uMoonR', MOON.radius)
+      .f1('uEnvTexel', Math.PI / 2 / this.baker.size);
+
+    this.dynres = new DynRes(this.budgetMs());
+  }
+
+  /**
+   * Switches the canvas to extended-range output where the browser exposes it
+   * and the display has HDR headroom. Otherwise the SDR path is unchanged.
+   */
+  private enableHdrOutput(): boolean {
+    const api = this.gl as WebGL2RenderingContext & HdrCanvasApi;
+    if (this.cfg.hdr === 'off' || !this.formats.hdr) return false;
+    if (!api.drawingBufferStorage || !api.drawingBufferToneMapping) return false;
+    if (this.cfg.hdr === 'auto' && !matchMedia('(dynamic-range: high)').matches) return false;
+    try {
+      api.drawingBufferToneMapping({ mode: 'extended' });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private budgetMs(): number {
+    return 1000 / (this.cfg.fps > 0 ? Math.min(this.cfg.fps, 60) : 60);
+  }
+
+  get stats(): Stats {
+    return {
+      quality: this.quality,
+      canvasW: this.canvas.width,
+      canvasH: this.canvas.height,
+      sceneW: this.sceneTarget?.w ?? 0,
+      sceneH: this.sceneTarget?.h ?? 0,
+      scale: this.sceneScale(),
+      gpuMs: this.gpuMs,
+      bakeProgress: this.baker.progress,
+      hdrOutput: this.hdrOutput,
+    };
+  }
+
+  private sceneScale(): number {
+    return this.capScale * (this.cfg.scale > 0 ? this.cfg.scale : this.dynres.scale);
+  }
+
+  /** Call when the canvas CSS size or device pixel ratio changes. */
+  resize(cssW: number, cssH: number, dpr: number): void {
+    let w = Math.max(1, Math.floor(cssW * dpr));
+    let h = Math.max(1, Math.floor(cssH * dpr));
+    const k = Math.min(1, Math.sqrt(this.preset.maxCanvasPx / (w * h)));
+    w = Math.max(1, Math.floor(w * k));
+    h = Math.max(1, Math.floor(h * k));
+    if (this.canvas.width === w && this.canvas.height === h && this.sceneTarget) return;
+    this.canvas.width = w;
+    this.canvas.height = h;
+    if (this.hdrOutput) (this.gl as WebGL2RenderingContext & HdrCanvasApi).drawingBufferStorage!(this.gl.RGBA16F, w, h);
+    this.capScale = Math.min(1, Math.sqrt(this.preset.maxScenePx / (w * h)));
+    this.allocate();
+  }
+
+  private allocate(): void {
+    const gl = this.gl;
+    this.freeTargets();
+    const s = this.sceneScale();
+    const w = Math.max(8, Math.round(this.canvas.width * s));
+    const h = Math.max(8, Math.round(this.canvas.height * s));
+    this.sceneTarget = createTarget(gl, w, h, this.formats.scene);
+    this.history = [createTarget(gl, w, h, this.formats.scene), createTarget(gl, w, h, this.formats.scene)];
+    this.historyValid = false;
+
+    let bw = w >> 1;
+    let bh = h >> 1;
+    for (let i = 0; i < this.preset.bloomMips && bw >= 4 && bh >= 4; i++) {
+      this.bloom.push(createTarget(gl, bw, bh, this.formats.bloom));
+      bw >>= 1;
+      bh >>= 1;
+    }
+    const src = this.bloom[Math.min(2, this.bloom.length - 1)];
+    this.streakA = createTarget(gl, src.w, src.h, this.formats.bloom);
+    this.streakB = createTarget(gl, src.w, src.h, this.formats.bloom);
+  }
+
+  private freeTargets(): void {
+    const gl = this.gl;
+    for (const t of [this.sceneTarget, this.streakA, this.streakB, ...this.bloom, ...this.history]) {
+      if (t) destroyTarget(gl, t);
+    }
+    this.sceneTarget = this.streakA = this.streakB = null;
+    this.history = [];
+    this.bloom = [];
+  }
+
+  private draw(target: Target | null): void {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null);
+    gl.viewport(0, 0, target ? target.w : this.canvas.width, target ? target.h : this.canvas.height);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  private pollTimer(): void {
+    const gl = this.gl;
+    if (!this.timerExt || !this.pendingQuery) return;
+    if (!gl.getQueryParameter(this.pendingQuery, gl.QUERY_RESULT_AVAILABLE)) return;
+    if (!gl.getParameter(this.timerExt.GPU_DISJOINT_EXT)) {
+      this.gpuMs = (gl.getQueryParameter(this.pendingQuery, gl.QUERY_RESULT) as number) / 1e6;
+    }
+    gl.deleteQuery(this.pendingQuery);
+    this.pendingQuery = null;
+  }
+
+  render(time: number, dtMs: number, pointerX: number, pointerY: number): void {
+    const gl = this.gl;
+    if (gl.isContextLost() || !this.sceneTarget) return;
+    gl.bindVertexArray(this.vao);
+
+    // Bake first: nothing else is worth drawing until the sky exists.
+    if (!this.baker.done) {
+      const tiles = this.cfg.syncBake ? 1e6 : Math.max(1, Math.round(dtMs / 16.7));
+      this.baker.step(tiles);
+      if (!this.baker.done) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.clearColor(0, 0, 0, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        return;
+      }
+    }
+
+    this.pollTimer();
+    if (this.cfg.scale === 0 && this.fadeClock > 1) {
+      this.dynres.setBudget(this.budgetMs());
+      if (this.dynres.update(dtMs, this.timerExt ? this.gpuMs : null)) this.allocate();
+    }
+    const timing = this.timerExt && !this.pendingQuery;
+    if (timing) {
+      this.activeQuery = gl.createQuery();
+      gl.beginQuery(this.timerExt!.TIME_ELAPSED_EXT, this.activeQuery!);
+    }
+
+    this.fadeClock += dtMs / 1000;
+    this.frame++;
+    const rawScene = this.sceneTarget;
+    const still = this.cfg.still;
+    // Temporal accumulation works in frames, but what the eye sees is time.
+    // At low frame rates there are too few frames per second to hide the
+    // per-frame sample shifts, so they are faded out below about 45 fps and
+    // gone by 20 fps, where they would otherwise show as a slow pulse.
+    this.frameMs += (Math.min(dtMs, 200) - this.frameMs) * 0.1;
+    const temporal = still ? 0 : Math.min(1, Math.max(0, (1000 / this.frameMs - 20) / 25));
+    const j = JITTER[this.frame % JITTER.length];
+    const jitter = [j[0] * temporal, j[1] * temporal];
+    const phase = still ? this.cfg.phase : LATTICE_PHASE[this.frame % LATTICE_PHASE.length] * temporal;
+    const cam = computeCamera(time, pointerX, pointerY, this.canvas.width / this.canvas.height, this.cfg.shot, this.cfg.look, this.cfg.zoom);
+
+    // --- scene (HDR, scaled resolution)
+    this.scene
+      .use()
+      .f2('uRes', rawScene.w, rawScene.h)
+      .f1('uTime', time)
+      .f1('uFrame', this.cfg.still ? 0 : this.frame)
+      .f3('uCamPos', cam.pos)
+      .m3('uCam', cam.mat)
+      .f1('uTanFov', cam.tanFov)
+      .f1('uSkyGain', cam.skyGain)
+      .f1('uDoppler', this.cfg.doppler)
+      .f1('uHorizonGlow', this.cfg.horizonGlow)
+      .f2('uJitter', jitter[0], jitter[1])
+      .f1('uLatticePhase', phase)
+      .f1('uDustDetail', this.cfg.dustDetail)
+      .f1('uPixAngle', (2 * cam.tanFov) / rawScene.h)
+      .tex('uEnv', 0, gl.TEXTURE_CUBE_MAP, this.baker.texture)
+      .tex('uNoise', 1, gl.TEXTURE_3D, this.noise);
+    this.draw(rawScene);
+
+    // --- temporal accumulation
+    const camNow = [...cam.pos, cam.mat[6], cam.mat[7], cam.mat[8], cam.tanFov];
+    let motion = 0;
+    if (this.prevCam) for (let i = 0; i < camNow.length; i++) motion += Math.abs(camNow[i] - this.prevCam[i]);
+    this.prevCam = camNow;
+    // History is not reprojected, so lean on the new frame while the camera travels.
+    // The history weight is set by elapsed time, not by frame count: a fixed
+    // per-frame weight that is right at 60 fps makes the image trail behind by
+    // most of a second at 15 fps, and motion then advances in visible lurches.
+    const settle = 1 - Math.exp(-Math.min(dtMs, 200) / 190);
+    const blend = still || !this.historyValid ? 1 : Math.min(0.7, settle + motion * 12);
+    const sceneT = this.history[this.frame & 1];
+    this.taa
+      .use()
+      .tex('uCurrent', 0, gl.TEXTURE_2D, rawScene.tex)
+      .tex('uHistory', 1, gl.TEXTURE_2D, this.history[(this.frame + 1) & 1].tex)
+      .f2('uTexel', 1 / rawScene.w, 1 / rawScene.h)
+      .f1('uBlend', blend);
+    this.draw(sceneT);
+    this.historyValid = true;
+
+    // --- bloom: progressive downsample, then additive tent upsample
+    this.down.use();
+    let src = sceneT;
+    this.bloom.forEach((dst, i) => {
+      this.down.tex('uTex', 0, gl.TEXTURE_2D, src.tex).f2('uTexel', 1 / src.w, 1 / src.h).f1('uKaris', i === 0 ? 1 : 0);
+      this.draw(dst);
+      src = dst;
+    });
+
+    // --- anamorphic streak from a mid mip (read before the upsample pass overwrites it)
+    const mid = this.bloom[Math.min(2, this.bloom.length - 1)];
+    this.streak.use().tex('uTex', 0, gl.TEXTURE_2D, mid.tex).f2('uStep', 1.6 / mid.w, 0).f1('uThreshold', 2.2);
+    this.draw(this.streakA);
+    this.streak.tex('uTex', 0, gl.TEXTURE_2D, this.streakA!.tex).f2('uStep', 5.5 / mid.w, 0).f1('uThreshold', 0);
+    this.draw(this.streakB);
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    this.up.use();
+    for (let i = this.bloom.length - 1; i > 0; i--) {
+      const from = this.bloom[i];
+      this.up.tex('uTex', 0, gl.TEXTURE_2D, from.tex).f2('uTexel', 1 / from.w, 1 / from.h);
+      this.draw(this.bloom[i - 1]);
+    }
+    gl.disable(gl.BLEND);
+
+    // --- composite to the backbuffer at display resolution
+    const fade = this.cfg.still ? 1 : smooth(this.fadeClock / FADE_IN_SECONDS);
+    this.composite
+      .use()
+      .tex('uScene', 0, gl.TEXTURE_2D, sceneT.tex)
+      .tex('uBloom', 1, gl.TEXTURE_2D, this.bloom[0].tex)
+      .tex('uStreak', 2, gl.TEXTURE_2D, this.streakB!.tex)
+      .tex('uVeil', 3, gl.TEXTURE_2D, this.bloom[this.bloom.length - 1].tex)
+      .f1('uFlareAmt', this.cfg.flare)
+      .f1('uShadowHold', this.cfg.shadowHold)
+      .f1('uDof', this.cfg.dof)
+      .f1('uGrain', this.cfg.grain)
+      .f1('uChroma', this.cfg.chroma)
+      .f2('uSceneTexel', 1 / sceneT.w, 1 / sceneT.h)
+      .f2('uRes', this.canvas.width, this.canvas.height)
+      .f1('uFrame', this.cfg.still ? 0 : this.frame)
+      .f1('uExposure', this.cfg.exposure)
+      .f1('uFade', fade)
+      .f1('uHdrPeak', this.hdrOutput ? this.cfg.hdrPeak : 1)
+      .f1('uBloomAmt', 0.032 * (6 / this.bloom.length))
+      .f1('uStreakAmt', 0.13)
+      .f1('uSharpen', sceneT.w < this.canvas.width ? 0.22 : 0);
+    this.draw(null);
+
+    if (timing) {
+      gl.endQuery(this.timerExt!.TIME_ELAPSED_EXT);
+      this.pendingQuery = this.activeQuery;
+      this.activeQuery = null;
+    }
+  }
+
+  dispose(): void {
+    const gl = this.gl;
+    this.freeTargets();
+    this.baker.dispose();
+    gl.deleteTexture(this.noise);
+    for (const p of [this.scene, this.down, this.up, this.streak, this.composite, this.taa]) p.dispose();
+    if (this.pendingQuery) gl.deleteQuery(this.pendingQuery);
+    gl.deleteVertexArray(this.vao);
+  }
+}
+
+function smooth(x: number): number {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+}

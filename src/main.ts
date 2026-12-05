@@ -2,7 +2,6 @@ import { loadConfig, THEMES, type Config } from './config';
 import { Renderer } from './render/renderer';
 import { Ambience } from './audio/ambience';
 import { Scopes } from './audio/scopes';
-import { THEMES as THEME_TABLE } from './config';
 import { Telemetry } from './telemetry';
 import { createControls } from './ui';
 
@@ -177,7 +176,7 @@ host.livelyWallpaperPlaybackChanged = (data: string) => {
 const ambience = new Ambience();
 // The panels take one accent from the theme, softened towards warm white so
 // it reads as instrument lighting rather than a highlight colour.
-const themeAccent = (THEME_TABLE[cfg.theme] ?? THEME_TABLE.abyss).accent;
+const themeAccent = (THEMES[cfg.theme] ?? THEMES.ember).accent;
 const hudAccent = themeAccent.map((c, i) => c * 0.5 + [0.93, 0.86, 0.76][i] * 0.5) as [number, number, number];
 document.documentElement.style.setProperty('--hud-accent', `rgb(${hudAccent.map((c) => Math.round(c * 255)).join(' ')})`);
 const telemetry = new Telemetry(document.getElementById('dock') as HTMLDivElement);

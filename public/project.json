@@ -16,7 +16,7 @@
         ]
       },
       "theme": {
-        "order": 1, "text": "Theme", "type": "combo", "value": "abyss",
+        "order": 1, "text": "Theme", "type": "combo", "value": "ember",
         "options": [
           { "label": "Abyss", "value": "abyss" },
           { "label": "Orchid", "value": "orchid" },

@@ -37,7 +37,7 @@ Set through the host's property panel or the query string, e.g. `index.html?qual
 | Param | Default | Meaning |
 | --- | --- | --- |
 | `quality` | `ultra` | `low` / `medium` / `high` / `ultra`, or `auto` to pick from the GPU name |
-| `theme` | `abyss` | `abyss` / `orchid` / `ember`: nebula colours and the panels' accent |
+| `theme` | `ember` | `ember` / `abyss` / `orchid`: nebula colours and the panels' accent |
 | `seed` | `0` | Nebula layout |
 | `fps` | `70` | Frame cap; `0` follows the display |
 | `exposure` | `3.67` | Overall brightness |

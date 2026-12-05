@@ -33,6 +33,7 @@ SOFTWARE.```
 
 `src/audio/loopromeda-processor.js` is the audio worklet of Loopromeda, a browser
 synthesizer by the same author, bundled from its source by `npm run audio`.
+https://github.com/loopromeda/loopromeda.github.io
 
 ```
 MIT License

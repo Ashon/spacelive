@@ -35,7 +35,7 @@ export function createControls(
   Object.assign(gui.domElement.style, { right: '12px', left: 'auto', top: '12px' });
 
   const camera = gui.addFolder('Camera');
-  camera.add(cfg, 'shot', ['tour', 'wide', 'close', 'arc', 'limb']).name('shot');
+  camera.add(cfg, 'shot', ['tour', 'arc', 'limb']).name('shot');
   camera.add(cfg, 'speed', 0, 5, 0.05).name('animation speed');
   camera.add(cfg, 'parallax').name('pointer parallax');
 

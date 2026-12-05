@@ -34,8 +34,6 @@ export function lookAt(pos: Vec3, target: Vec3, roll = 0): Basis {
 }
 
 // World units: black hole Schwarzschild radius = 1, black hole at the origin.
-export const CAM_POS: Vec3 = [0, 3.8, 48];
-export const CAM_TARGET: Vec3 = [-2, 0, 0];
 export interface Shot {
   pos: Vec3;
   target: Vec3;
@@ -49,10 +47,6 @@ export interface Shot {
 }
 
 export const SHOTS = {
-  /** Establishing shot: the whole disk, small in a field of stars. */
-  wide: { pos: CAM_POS, target: CAM_TARGET, roll: 0, zoom: 1, sway: 1, sky: 1 },
-  /** The whole disk from just above its plane, slightly off-axis. */
-  close: { pos: [6, 4.4, 20], target: [-1.2, -0.7, 0], roll: -0.09, zoom: 1, sway: 0.4, sky: 0.8 },
   /** Low inside the disk: the lensed arc fills the frame to its top edge, with the swirling dust deck across the bottom third. */
   arc: { pos: [3.2, 0.34, 9.0], target: [1.9, 0.8, 0], roll: 0.07, zoom: 1.38, sway: 0.1, sky: 0.6 },
   /** Low over the disk with the hole cut by the frame edge and the dust lane running diagonally. */

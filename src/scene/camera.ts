@@ -22,9 +22,7 @@ const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [lerp(a[0], b[0], t), lerp(a[
 
 // Tour timeline: hold each shot, then dolly to the next; loops back to the first.
 const TOUR: { shot: ShotName; hold: number }[] = [
-  { shot: 'wide', hold: 20 },
-  { shot: 'close', hold: 30 },
-  { shot: 'arc', hold: 60 },
+  { shot: 'arc', hold: 90 },
   { shot: 'limb', hold: 90 },
 ];
 const TRAVEL = 36;
@@ -52,7 +50,7 @@ function currentShot(t: number, mode: ShotMode): Shot {
     if (u < TRAVEL) return blendShots(from, SHOTS[TOUR[(i + 1) % TOUR.length].shot], smooth(u / TRAVEL));
     u -= TRAVEL;
   }
-  return SHOTS.wide;
+  return SHOTS.arc;
 }
 
 /**

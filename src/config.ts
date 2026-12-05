@@ -100,8 +100,8 @@ export interface Config {
   still: boolean;
   /** Bake the whole nebula in the first frame instead of time-slicing it. */
   syncBake: boolean;
-  /** Camera move: slow tour between the wide and close shots, or hold one of them. */
-  shot: 'tour' | 'wide' | 'close' | 'arc' | 'limb';
+  /** Camera move: a slow tour between the two framings, or hold one of them. */
+  shot: 'tour' | 'arc' | 'limb';
   /** Dev capture aids: aim the camera at a subject and narrow the field of view. */
   look: '' | 'hole' | 'moon';
   zoom: number;
@@ -186,7 +186,7 @@ export function loadConfig(search = location.search): Config {
     time: num(q.get('t'), DEFAULTS.time, 0, 1e7),
     still: flag('still', DEFAULTS.still),
     syncBake: flag('syncbake', DEFAULTS.syncBake),
-    shot: (['tour', 'wide', 'close', 'arc', 'limb'].includes(q.get('shot') ?? '') ? q.get('shot') : DEFAULTS.shot) as Config['shot'],
+    shot: (['tour', 'arc', 'limb'].includes(q.get('shot') ?? '') ? q.get('shot') : DEFAULTS.shot) as Config['shot'],
     look: (['hole', 'moon'].includes(q.get('look') ?? '') ? q.get('look') : '') as Config['look'],
     zoom: num(q.get('zoom'), DEFAULTS.zoom, 0.2, 40),
     capture: flag('capture', DEFAULTS.capture),

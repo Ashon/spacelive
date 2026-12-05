@@ -43,7 +43,7 @@ Set through the host's property panel or the query string, e.g. `index.html?qual
 | `exposure` | `1` | Overall brightness |
 | `speed` | `1` | Animation speed multiplier |
 | `scale` | `0` | Fixed scene render scale (0–1]; `0` = dynamic resolution |
-| `shot` | `tour` | `tour` slowly dollies wide → close → arc → limb and back; `wide` / `close` / `arc` / `limb` hold one framing |
+| `shot` | `tour` | `tour` slowly dollies between the two framings; `arc` / `limb` hold one |
 | `parallax` | `0` | Camera reacts to the pointer |
 | `doppler` | `0.65` | Doppler/redshift asymmetry of the disk: `0` = film look (symmetric), `1` = fully physical |
 | `flare` | `1` | Lens flare strength (veiling glow, anamorphic streak, ghosts); `0` disables |
@@ -80,7 +80,8 @@ that lack the API) the wallpaper falls back to SDR automatically. The debug HUD 
 ## Sound
 
 The background ambience is synthesised live, not played from a recording. The audio
-engine of Loopromeda (a browser synthesizer by the same author, MIT) runs in an AudioWorklet and plays a Loopromeda project,
+engine of [Loopromeda](https://github.com/loopromeda/loopromeda.github.io) (a browser
+synthesizer by the same author, MIT) runs in an AudioWorklet and plays a Loopromeda project,
 `audio/jupiter.loopromeda.json`: low sine tones, a slowly swelling rumble and narrow
 flickering noise bands under a long reverb, in the manner of the "Jupiter sounds" made
 from Voyager's plasma-wave recordings. Its levels were set by measuring such a

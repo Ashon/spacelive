@@ -174,10 +174,10 @@ host.livelyWallpaperPlaybackChanged = (data: string) => {
 };
 
 const ambience = new Ambience();
-// The panels take one accent from the theme, softened towards warm white so
-// it reads as instrument lighting rather than a highlight colour.
-const themeAccent = (THEMES[cfg.theme] ?? THEMES.ember).accent;
-const hudAccent = themeAccent.map((c, i) => c * 0.5 + [0.93, 0.86, 0.76][i] * 0.5) as [number, number, number];
+// The panels are amber whatever the theme: the disk is amber in every theme,
+// so that is the colour that sits well on top of the picture. The theme only
+// colours the nebula.
+const hudAccent: [number, number, number] = [0.93, 0.66, 0.42];
 document.documentElement.style.setProperty('--hud-accent', `rgb(${hudAccent.map((c) => Math.round(c * 255)).join(' ')})`);
 const telemetry = new Telemetry(document.getElementById('dock') as HTMLDivElement);
 const scopes = new Scopes(hudAccent, telemetry.audioHost);

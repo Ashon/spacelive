@@ -113,7 +113,7 @@ export interface Config {
 
 export const DEFAULTS: Config = {
   quality: 'ultra',
-  theme: 'ember',
+  theme: 'abyss',
   seed: 0,
   fps: 70,
   exposure: 3.67,

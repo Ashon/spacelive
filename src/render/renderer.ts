@@ -114,7 +114,7 @@ export class Renderer {
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
 
-    const theme = THEMES[cfg.theme] ?? THEMES.ember;
+    const theme = THEMES[cfg.theme] ?? THEMES.abyss;
     const p = this.preset;
     this.baker = new NebulaBaker(gl, p, this.formats.scene, theme, cfg.seed);
 

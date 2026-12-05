@@ -92,7 +92,7 @@ export interface Config {
   /** Brightest HDR highlight, as a multiple of SDR white. */
   hdrPeak: number;
   debug: boolean;
-  /** Show the control panel. On by default while developing, off in a built wallpaper. */
+  /** Show the control panel. In a build it starts folded and fades away while the pointer is still. */
   ui: boolean;
   /** Start time in seconds, for reproducible captures. */
   time: number;
@@ -112,33 +112,33 @@ export interface Config {
 }
 
 export const DEFAULTS: Config = {
-  quality: 'auto',
+  quality: 'ultra',
   theme: 'abyss',
-  seed: 7,
-  fps: 0,
-  exposure: 1,
-  speed: 1,
+  seed: 0,
+  fps: 70,
+  exposure: 3.67,
+  speed: 0.15,
   scale: 0,
   parallax: false,
-  doppler: 0.65,
-  flare: 1,
-  horizonGlow: 1,
-  shadowHold: 0,
-  dof: 1,
-  grain: 0.35,
-  chroma: 1,
-  dustDetail: 0.85,
+  doppler: 0.67,
+  flare: 0.9,
+  horizonGlow: 0.45,
+  shadowHold: 0.07,
+  dof: 0,
+  grain: 2.34,
+  chroma: 2.68,
+  dustDetail: 0.41,
   sound: true,
   volume: 0.6,
   scopes: true,
   hdr: 'auto',
-  hdrPeak: 5,
+  hdrPeak: 11.6,
   debug: false,
-  ui: import.meta.env.DEV,
+  ui: true,
   time: 0,
   still: false,
   syncBake: false,
-  shot: 'tour',
+  shot: 'limb',
   look: '',
   zoom: 1,
   capture: false,

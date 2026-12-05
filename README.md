@@ -36,29 +36,29 @@ Set through the host's property panel or the query string, e.g. `index.html?qual
 
 | Param | Default | Meaning |
 | --- | --- | --- |
-| `quality` | `auto` | `low` / `medium` / `high` / `ultra`; `auto` picks from the GPU name |
-| `theme` | `abyss` | `abyss` / `orchid` / `ember` |
-| `seed` | `7` | Nebula layout |
-| `fps` | `0` | Frame cap; `0` follows the display |
-| `exposure` | `1` | Overall brightness |
-| `speed` | `1` | Animation speed multiplier |
+| `quality` | `ultra` | `low` / `medium` / `high` / `ultra`, or `auto` to pick from the GPU name |
+| `theme` | `abyss` | `abyss` / `orchid` / `ember`: nebula colours and the panels' accent |
+| `seed` | `0` | Nebula layout |
+| `fps` | `70` | Frame cap; `0` follows the display |
+| `exposure` | `3.67` | Overall brightness |
+| `speed` | `0.15` | Animation speed multiplier |
 | `scale` | `0` | Fixed scene render scale (0–1]; `0` = dynamic resolution |
-| `shot` | `tour` | `tour` slowly dollies between the two framings; `arc` / `limb` hold one |
+| `shot` | `limb` | `arc` / `limb` hold a framing; `tour` slowly dollies between the two |
 | `parallax` | `0` | Camera reacts to the pointer |
-| `doppler` | `0.65` | Doppler/redshift asymmetry of the disk: `0` = film look (symmetric), `1` = fully physical |
-| `flare` | `1` | Lens flare strength (veiling glow, anamorphic streak, ghosts); `0` disables |
-| `glow` | `1` | Faint cold rim at the photon sphere (artistic, not physical); `0` disables |
-| `shadow` | `0` | Lens flare kept out of the hole's shadow: `0` = physical lens, `1` = pure black |
-| `dust` | `0.85` | Dust detail filter: lower is crisper but shimmers in motion, higher is smoother and steadier |
-| `grain` | `0.35` | Film grain strength; `0` disables |
-| `chroma` | `1` | Chromatic aberration (colour fringing towards the frame edges); `0` disables |
-| `dof` | `1` | Depth-of-field blur on dust right in front of the camera; `0` disables |
+| `doppler` | `0.67` | Doppler/redshift asymmetry of the disk: `0` = film look (symmetric), `1` = fully physical |
+| `flare` | `0.9` | Lens flare strength (veiling glow, anamorphic streak, ghosts); `0` disables |
+| `glow` | `0.45` | Faint cold rim at the photon sphere (artistic, not physical); `0` disables |
+| `shadow` | `0.07` | Lens flare kept out of the hole's shadow: `0` = physical lens, `1` = pure black |
+| `dust` | `0.41` | Dust detail filter: lower is crisper but shimmers in motion, higher is smoother and steadier |
+| `grain` | `2.34` | Film grain strength; `0` disables |
+| `chroma` | `2.68` | Chromatic aberration (colour fringing towards the frame edges); `0` disables |
+| `dof` | `0` | Depth-of-field blur on dust right in front of the camera; `0` disables |
 | `sound` | `1` | Background ambience (starts after the first click or key press, as browsers require) |
 | `scopes` | `1` | Spectrogram and stereo phase scope of the ambience, in a small panel bottom-left |
 | `volume` | `0.6` | Ambience volume, 0–1 |
 | `hdr` | `auto` | HDR display output: `auto` / `on` / `off` (see below) |
-| `hdrpeak` | `5` | Brightest HDR highlight as a multiple of SDR white |
-| `ui` | `0` | Control panel (top-right, press `H` to hide); on by default under `npm run dev` |
+| `hdrpeak` | `11.6` | Brightest HDR highlight as a multiple of SDR white |
+| `ui` | `1` | Control panel, top-right. In a build it starts folded and fades out while the pointer is still. `H` hides it; `1` / `2` / `0` pick arc, limb or the tour |
 | `debug` | `0` | HUD: fps, GPU ms, render scale |
 
 Capture aids: `t=<sec>` start time, `still=1` freeze, `syncbake=1` bake the nebula in one

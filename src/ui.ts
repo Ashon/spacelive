@@ -23,7 +23,7 @@ function settingsUrl(cfg: Config): string {
 /**
  * Live control panel (lil-gui), docked top-right. Most settings are read by
  * the renderer every frame; the ones that change shaders or the baked sky
- * call `rebuild`. Press H to hide or show it.
+ * call `rebuild`. Press H to hide or show it; 1 / 2 / 0 pick arc, limb or the tour.
  */
 export function createControls(
   cfg: Config,
@@ -79,7 +79,35 @@ export function createControls(
   gui.add(actions, 'copyUrl').name('Copy settings URL');
   gui.add(actions, 'reset').name('Reset to defaults');
 
+  if (!import.meta.env.DEV) {
+    // Outside development the panel must not sit on a wallpaper: it starts
+    // folded, and is only visible for a few seconds after the pointer moves.
+    gui.close();
+    const el = gui.domElement;
+    el.style.transition = 'opacity 0.6s';
+    let timer = 0;
+    const wake = () => {
+      el.style.opacity = '1';
+      el.style.pointerEvents = 'auto';
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (el.matches(':hover') || el.contains(document.activeElement)) return wake();
+        el.style.opacity = '0';
+        el.style.pointerEvents = 'none';
+      }, 3500);
+    };
+    window.addEventListener('pointermove', wake);
+    window.addEventListener('pointerdown', wake);
+    wake();
+  }
+
   window.addEventListener('keydown', (e) => {
+    // 1 and 2 pick a framing, 0 returns to the tour.
+    const shot = ({ '1': 'arc', '2': 'limb', '0': 'tour' } as const)[e.key as '0' | '1' | '2'];
+    if (shot && !(e.target instanceof HTMLInputElement)) {
+      cfg.shot = shot;
+      gui.controllersRecursive().forEach((c) => c.updateDisplay());
+    }
     if (e.key === 'h' || e.key === 'H') {
       gui.show(gui._hidden);
       panelToggled(!gui._hidden);

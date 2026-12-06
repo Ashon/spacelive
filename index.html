@@ -41,6 +41,12 @@
         --hud-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
         --hud-display: "Space Grotesk", "Avenir Next", "Helvetica Neue", "Segoe UI", sans-serif;
       }
+      /* The mark, alone on black, while the picture is being made ready. It waits a moment before showing, so a fast start never flashes it. */
+      #boot { position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; pointer-events: none; color: rgba(236, 231, 222, 0.5); transition: opacity 0.9s; }
+      #boot svg { width: 44px; height: 44px; opacity: 0; animation: boot-in 0.6s ease-out 0.35s forwards, boot-breathe 2.4s ease-in-out 0.95s infinite; }
+      .ready #boot { opacity: 0; }
+      @keyframes boot-in { to { opacity: 1; } }
+      @keyframes boot-breathe { 50% { opacity: 0.45; } }
       #err { position: fixed; top: 12px; left: 12px; max-width: 60vw; font: 12px/1.5 var(--hud-mono); color: #f88; white-space: pre-wrap; pointer-events: none; }
 
       /* Instrument panel: one sheet of glass, hairline rules, small tracked labels. */
@@ -267,6 +273,8 @@
   </head>
   <body>
     <canvas id="c"></canvas>
+    <!-- Shown from the first paint, before any script has run, until the first frame is drawn. -->
+    <div id="boot" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round"><defs><mask id="boot-far"><rect width="32" height="32" fill="#fff" stroke="none"/><circle cx="16" cy="16" r="8.5" fill="#000" stroke="none"/></mask></defs><circle cx="16" cy="16" r="7" stroke-width="1.1"/><g transform="rotate(-20 16 16)"><path mask="url(#boot-far)" d="M2 16A14 4.6 0 0 1 30 16" stroke-width="0.9"/><path d="M2 16A14 4.6 0 0 0 30 16" stroke-width="0.9"/></g></svg></div>
     <header id="brand" hidden></header>
     <div id="scale" class="hud" hidden></div>
     <div id="probe" class="hud" hidden></div>

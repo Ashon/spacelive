@@ -31,7 +31,9 @@ function build(): void {
   try {
     renderer?.dispose();
     renderer = null;
+    performance.mark('dsl:build');
     renderer = new Renderer(canvas, cfg);
+    performance.mark('dsl:renderer');
     errBox.hidden = true;
     resize();
   } catch (e) {
@@ -50,6 +52,7 @@ window.addEventListener('pointermove', (e) => {
 let simTime = cfg.time;
 let last = 0;
 let paused = false;
+let booted = false;
 
 function frame(now: number): void {
   requestAnimationFrame(frame);
@@ -94,6 +97,12 @@ function tick(elapsed: number): void {
   if (cfg.scopes && cfg.sound && panelsShown) scopes.draw(ambience, dt);
 
   if (cfg.debug && panelsShown) telemetry.update(elapsed, renderer.stats, ambience.status());
+  // The first frame is in: let the boot mark go.
+  if (!booted && renderer.started) {
+    booted = true;
+    document.body.classList.add('ready');
+    window.setTimeout(() => document.getElementById('boot')?.remove(), 1200);
+  }
   brand?.sync(cfg.shot, cfg.view);
   const marks = cfg.probe && panelsShown;
   probe?.track(marks ? renderer.craft : [], marks ? renderer.vesper : null);

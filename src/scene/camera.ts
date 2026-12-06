@@ -1,4 +1,4 @@
-import { add, FOV_Y, lookAt, SHOTS, type ShotName, type Vec3 } from './layout';
+import { add, FOV_Y, lookAt, SHOTS, type Shot, type ShotName, type Vec3 } from './layout';
 
 export interface CameraState {
   pos: Vec3;
@@ -36,8 +36,11 @@ export function computeCamera(
   lift = 1,
 ): CameraState {
   // `lift` carries the craft down through the disk's plane and up again: its height, and the height it aims at, scale with it.
-  const base = SHOTS[mode];
-  const shot = { ...base, pos: [base.pos[0], base.pos[1] * lift, base.pos[2]] as Vec3, target: [base.target[0], base.target[1] * lift, base.target[2]] as Vec3 };
+  const base: Shot = SHOTS[mode];
+  // On a tall screen the aim slides over to the shot's own answer for one: fully there by 3:5, not at all by 13:10.
+  const narrow = base.tall ? Math.min(1, Math.max(0, (1.3 - aspect) / 0.7)) : 0;
+  const aim = base.tall ? (base.target.map((v, i) => v + (base.tall![i] - v) * narrow) as Vec3) : base.target;
+  const shot = { ...base, pos: [base.pos[0], base.pos[1] * lift, base.pos[2]] as Vec3, target: [aim[0], aim[1] * lift, aim[2]] as Vec3 };
   const sway = shot.sway;
   const pos = add(shot.pos, [
     (Math.sin(t * 0.021) * 3.2 + Math.sin(t * 0.0083 + 1.3) * 1.6 + pointerX * 1.4) * sway,

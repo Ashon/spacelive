@@ -37,8 +37,10 @@ export class NebulaBaker {
     internalFormat: number,
     theme: Theme,
     seed: number,
+    /** Whether the nebula's glow will be shown. Without it the map only says where dust dims the stars, and a small one does. */
+    glow: boolean,
   ) {
-    this.size = preset.cubeSize;
+    this.size = glow ? preset.cubeSize : 256;
     const levels = Math.floor(Math.log2(this.size)) + 1;
     this.texture = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.texture);
@@ -76,6 +78,12 @@ export class NebulaBaker {
 
   get progress(): number {
     return this.cursor / (6 * TILES * TILES);
+  }
+
+  /** How many tiles to bake in one frame: about a megapixel's worth, so the start-up wait is a few frames and no frame stalls. */
+  get tilesPerFrame(): number {
+    const tile = this.size / TILES;
+    return Math.max(1, Math.round(1.0e6 / (tile * tile)));
   }
 
   /** Bakes up to `tiles` tiles. Returns true once the cubemap is complete. */

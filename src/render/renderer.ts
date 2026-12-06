@@ -112,6 +112,8 @@ export class Renderer {
 
   private frame = 0;
   private fadeClock = 0;
+  /** True once a frame of the picture has been drawn (the sky is baked and the shaders are in). */
+  started = false;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -141,9 +143,11 @@ export class Renderer {
 
     const theme = THEMES[cfg.theme] ?? THEMES.abyss;
     const p = this.preset;
-    this.baker = new NebulaBaker(gl, p, this.formats.scene, theme, cfg.seed);
+    this.baker = new NebulaBaker(gl, p, this.formats.scene, theme, cfg.seed, cfg.nebula > 0);
 
+    performance.mark('dsl:noise-start');
     this.noise = createNoiseTexture(gl);
+    performance.mark('dsl:noise-end');
 
     const vs = 'fullscreen.vert.glsl';
     this.scene = new Program(gl, vs, 'scene.frag.glsl', {
@@ -383,7 +387,7 @@ export class Renderer {
 
     // Bake first: nothing else is worth drawing until the sky exists.
     if (!this.baker.done) {
-      const tiles = this.cfg.syncBake ? 1e6 : Math.max(1, Math.round(dtMs / 16.7));
+      const tiles = this.cfg.syncBake ? 1e6 : this.baker.tilesPerFrame;
       this.baker.step(tiles);
       if (!this.baker.done) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -393,6 +397,10 @@ export class Renderer {
       }
     }
 
+    if (!this.started) {
+      this.started = true;
+      performance.mark('dsl:first-frame');
+    }
     this.pollTimer();
     if (this.cfg.scale === 0 && this.fadeClock > 1) {
       this.dynres.setBudget(this.budgetMs());

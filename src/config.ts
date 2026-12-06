@@ -165,7 +165,7 @@ export const DEFAULTS: Config = {
   quality: 'ultra',
   theme: 'abyss',
   seed: 0,
-  fps: 70,
+  fps: 60,
   exposure: 3.67,
   speed: 0.05,
   scale: 0,

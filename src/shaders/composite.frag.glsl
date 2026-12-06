@@ -1,7 +1,7 @@
 // Final grade: lens effects, bloom, filmic tonemap, grain, output dither.
 #include "lib/common.glsl"
 
-uniform sampler2D uScene;
+uniform sampler2D uScene;   // already carries the lens's colour fringes, see fringe.frag.glsl
 uniform sampler2D uBloom;
 uniform sampler2D uStreak;
 uniform sampler2D uVeil;    // coarsest bloom level: a frame-wide glow
@@ -16,7 +16,6 @@ uniform float uFlareAmt;
 uniform float uShadowHold;
 uniform float uDof;
 uniform float uGrain;
-uniform float uChroma;
 uniform float uSharpen;
 uniform float uHdrPeak;   // brightest output as a multiple of SDR white; 1 = SDR display
 
@@ -122,16 +121,6 @@ void main() {
     col += clamp(detail * uSharpen, -0.5 * col, col);
   }
 
-  // Lateral chromatic aberration grows towards the corners.
-  // Red and blue focus at slightly different magnifications, so they part
-  // ways away from the centre. Two taps per channel spread the fringe into a
-  // short smear, as a real lens does, instead of a single displaced copy.
-  vec2 ca = c * r2 * 0.0042 * uChroma;
-  // The shifted taps go through the same filter as the unshifted picture.
-  // Mixing a cubic green with bilinear red and blue left a green rim round
-  // anything bright and small when the scene is rendered below display size.
-  col.r += 0.5 * (sceneAt(vUv + ca).r + sceneAt(vUv + ca * 0.5).r) - mid.r;
-  col.b += 0.5 * (sceneAt(vUv - ca).b + sceneAt(vUv - ca * 0.5).b) - mid.b;
   col = max(col, 0.0);
 
   // Depth of field, foreground only. The hole and disk sit at optical infinity

@@ -84,6 +84,7 @@ export class Renderer {
   private readonly streak: Program;
   private readonly composite: Program;
   private readonly taa: Program;
+  private readonly fringe: Program;
   private readonly dynres: DynRes;
 
   private sceneTarget: Target | null = null;
@@ -96,6 +97,7 @@ export class Renderer {
   private bloom: Target[] = [];
   private streakA: Target | null = null;
   private streakB: Target | null = null;
+  private fringed: Target | null = null;
   /** Scene scale implied by the pixel cap, before dynamic resolution. */
   private capScale = 1;
 
@@ -161,6 +163,7 @@ export class Renderer {
     this.streak = new Program(gl, vs, 'streak.frag.glsl');
     this.composite = new Program(gl, vs, 'composite.frag.glsl');
     this.taa = new Program(gl, vs, 'taa.frag.glsl');
+    this.fringe = new Program(gl, vs, 'fringe.frag.glsl');
 
     this.scene
       .use()
@@ -265,14 +268,15 @@ export class Renderer {
     const src = this.bloom[Math.min(2, this.bloom.length - 1)];
     this.streakA = createTarget(gl, src.w, src.h, this.formats.bloom);
     this.streakB = createTarget(gl, src.w, src.h, this.formats.bloom);
+    this.fringed = createTarget(gl, w, h, this.formats.scene);
   }
 
   private freeTargets(): void {
     const gl = this.gl;
-    for (const t of [this.sceneTarget, this.streakA, this.streakB, ...this.bloom, ...this.history]) {
+    for (const t of [this.sceneTarget, this.streakA, this.streakB, this.fringed, ...this.bloom, ...this.history]) {
       if (t) destroyTarget(gl, t);
     }
-    this.sceneTarget = this.streakA = this.streakB = null;
+    this.sceneTarget = this.streakA = this.streakB = this.fringed = null;
     this.history = [];
     this.bloom = [];
     // A reading in flight belongs to the targets just destroyed.
@@ -513,11 +517,25 @@ export class Renderer {
     }
     gl.disable(gl.BLEND);
 
+    // --- the lens's colour fringes, at scene resolution. The accumulated
+    // frame itself stays clean: it is next frame's history.
+    const chroma = mapView ? 0 : this.cfg.chroma;
+    let graded = sceneT;
+    if (chroma > 0 && this.fringed) {
+      this.fringe
+        .use()
+        .tex('uTex', 0, gl.TEXTURE_2D, sceneT.tex)
+        .f1('uAspect', this.canvas.width / this.canvas.height)
+        .f1('uChroma', chroma);
+      this.draw(this.fringed);
+      graded = this.fringed;
+    }
+
     // --- composite to the backbuffer at display resolution
     const fade = this.cfg.still ? 1 : smooth(this.fadeClock / FADE_IN_SECONDS);
     this.composite
       .use()
-      .tex('uScene', 0, gl.TEXTURE_2D, sceneT.tex)
+      .tex('uScene', 0, gl.TEXTURE_2D, graded.tex)
       .tex('uBloom', 1, gl.TEXTURE_2D, this.bloom[0].tex)
       .tex('uStreak', 2, gl.TEXTURE_2D, this.streakB!.tex)
       .tex('uVeil', 3, gl.TEXTURE_2D, this.bloom[this.bloom.length - 1].tex)
@@ -525,7 +543,6 @@ export class Renderer {
       .f1('uShadowHold', this.cfg.shadowHold)
       .f1('uDof', this.cfg.dof)
       .f1('uGrain', mapView ? this.cfg.grain * 0.3 : this.cfg.grain)
-      .f1('uChroma', mapView ? 0 : this.cfg.chroma)
       .f2('uSceneTexel', 1 / sceneT.w, 1 / sceneT.h)
       .f2('uRes', this.canvas.width, this.canvas.height)
       .f1('uFrame', this.cfg.still ? 0 : this.frame)

@@ -54,7 +54,7 @@ Set through the host's property panel or the query string, e.g. `index.html?qual
 | `seed` | `0` | Nebula layout |
 | `nebula` | `0` | How much of the nebula's glow shows; `1` is the full glow. Off by default: see *How bright the sky is* |
 | `stars` | `0.03` | How much of the stars' light shows; `1` is a long-exposure sky. The default leaves a few faint points |
-| `fps` | `70` | Frame cap; `0` follows the display |
+| `fps` | `60` | Frame cap; `0` follows the display |
 | `exposure` | `3.67` | Overall brightness |
 | `speed` | `0.05` | Animation speed multiplier (the gas's drift and the tour); the orbits run on the real clock regardless |
 | `scale` | `0` | Fixed scene render scale (0–1]; `0` = dynamic resolution |
@@ -289,7 +289,7 @@ src/render/nebula.ts     cubemap baker
 src/render/noiseTexture.ts  baked 3D noise for the disk
 src/render/dynres.ts     dynamic resolution controller
 src/scene/               camera, framings and the orbit model
-src/shaders/             GLSL (scene, nebula bake, bloom, streak, composite)
+src/shaders/             GLSL (scene, nebula bake, bloom, streak, fringe, composite)
 src/audio/               ambience player, scopes and the bundled synth engine
 src/brand.ts             title bar: craft and instrument tabs, map key
 src/probe.ts             observer card and the marker on the other craft

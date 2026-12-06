@@ -88,8 +88,10 @@ export function createControls(
   gui.add(actions, 'copyUrl').name('Copy settings URL');
   gui.add(actions, 'reset').name('Reset to defaults');
 
-  // Outside development the panel starts folded, so it does not sit on a wallpaper.
-  if (!import.meta.env.DEV) gui.close();
+  // The panel is a tuning tool: a build leaves it out unless asked for with
+  // `controls=1`. The keys below work either way.
+  let panels = true;
+  if (!cfg.controls) gui.hide();
 
   window.addEventListener('keydown', (e) => {
     // 1 and 2 pick a framing, 0 returns to the tour.
@@ -99,8 +101,9 @@ export function createControls(
       gui.controllersRecursive().forEach((c) => c.updateDisplay());
     }
     if (e.key === 'h' || e.key === 'H') {
-      gui.show(gui._hidden);
-      panelToggled(!gui._hidden);
+      panels = !panels;
+      if (cfg.controls) gui.show(panels);
+      panelToggled(panels);
     }
   });
   return gui;

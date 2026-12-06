@@ -78,8 +78,9 @@ Set through the host's property panel or the query string, e.g. `index.html?qual
 | `volume` | `0.6` | Ambience volume, 0–1 |
 | `hdr` | `auto` | HDR display output: `auto` / `on` / `off` (see below) |
 | `hdrpeak` | `11.6` | Brightest HDR highlight as a multiple of SDR white |
-| `ui` | `1` | All panels: title bar with the craft and instrument tabs (top left), observer card (bottom left), control panel (top right, folded in a build), copyright line. `0` leaves only the picture. `H` hides them; `1` / `2` / `0` pick arc, limb or the tour |
+| `ui` | `1` | All panels: title bar with the craft and instrument tabs (top left), observer card (bottom left), control panel (top right, see `controls`), copyright line. `0` leaves only the picture. `H` hides them; `1` / `2` / `0` pick arc, limb or the tour |
 | `probe` | `1` | The observer card |
+| `controls` | `0` | The control panel (top right). On by default only when running the development server |
 | `fade` | `8` | Seconds without pointer movement before the panels fade out; `0` keeps them |
 | `debug` | `0` | Stats panel: fps, GPU ms, render scale, audio level |
 

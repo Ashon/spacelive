@@ -134,7 +134,7 @@ export interface Config {
   /** Brightest HDR highlight, as a multiple of SDR white. */
   hdrPeak: number;
   debug: boolean;
-  /** Show the control panel. In a build it starts folded and fades away while the pointer is still. */
+  /** Show the panels: title bar, observer card, copyright line, and the control panel where that is on. They fade away while the pointer is still. */
   ui: boolean;
   /** Start time in seconds, for reproducible captures. */
   time: number;
@@ -150,6 +150,8 @@ export interface Config {
   uiFade: number;
   /** Show the observer craft's card (bottom left). */
   probe: boolean;
+  /** The control panel. On while developing; a build shows it only when asked (`controls=1`). */
+  controls: boolean;
   /** Dev capture aids: aim the camera at a subject and narrow the field of view. */
   look: '' | 'hole' | 'star';
   zoom: number;
@@ -198,6 +200,7 @@ export const DEFAULTS: Config = {
   shot: 'limb',
   view: 'wfi',
   probe: true,
+  controls: import.meta.env.DEV,
   uiFade: 8,
   look: '',
   zoom: 1,
@@ -252,6 +255,7 @@ export function loadConfig(search = location.search): Config {
     hdrPeak: num(q.get('hdrpeak'), DEFAULTS.hdrPeak, 1, 16),
     debug: flag('debug', DEFAULTS.debug),
     probe: flag('probe', DEFAULTS.probe),
+    controls: flag('controls', DEFAULTS.controls),
     uiFade: Math.max(0, Number(q.get('fade') ?? DEFAULTS.uiFade) || 0),
     ui: flag('ui', DEFAULTS.ui),
     time: num(q.get('t'), DEFAULTS.time, 0, 1e7),

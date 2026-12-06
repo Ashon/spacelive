@@ -74,12 +74,13 @@
       }
       #probe .head { display: flex; align-items: baseline; justify-content: space-between; }
       #probe .name { font: 500 10px/1 var(--hud-display); letter-spacing: 0.3em; text-transform: uppercase; }
-      #probe .figures { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0; padding: 9px 0; border: solid var(--hud-line); border-width: 1px 0; }
+      #probe .figures { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: end; gap: 12px; margin: 10px 0; padding: 9px 0; border: solid var(--hud-line); border-width: 1px 0; }
       #probe figure { margin: 0; }
       #probe svg { display: block; width: 100%; height: auto; color: rgba(236, 231, 222, 0.62); }
       #probe svg .accent { stroke: var(--hud-accent); }
       #probe svg .sheet { fill: rgba(236, 231, 222, 0.07); }
       #probe svg .hull { fill: rgba(236, 231, 222, 0.13); }
+      #probe svg .mouth { fill: rgba(0, 0, 0, 0.45); }
       #probe svg .dot { fill: var(--hud-accent); stroke: none; }
       #probe svg .cone { stroke: var(--hud-accent); stroke-width: 0.7; fill: var(--hud-accent); fill-opacity: 0.1; }
       #probe figcaption { margin-top: 6px; }

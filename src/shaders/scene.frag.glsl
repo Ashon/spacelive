@@ -358,7 +358,9 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
       // Spectro-polarimeter: how far a spectral line has moved. Bluer where the
       // gas comes towards the craft, redder where it leaves, and redder
       // everywhere close in, where light loses energy climbing away from the hole.
-      float s = clamp((shift * gObs - 1.0) / 0.3, -1.0, 1.0);
+      // Turbulence stirs the gas at a few hundredths of its orbital speed, so
+      // each streak sits a little to one side of the smooth map.
+      float s = clamp((shift * gObs - 1.0) / 0.3 + 0.1 * (clump - 0.5), -1.0, 1.0);
       // The colour leaves grey early and gently, so a small shift already shows
       // and the map shades from one side to the other with no hard zones.
       float hue = pow(abs(s), 0.75);
@@ -375,7 +377,8 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
       // At these wavelengths brightness rises only in proportion to
       // temperature, so the cool outer gas is a third as bright as the core
       // and stays in the picture, where the other instruments lose it.
-      float kelvin = DISK_TIN * pow(DISK_IN / r, 0.75) * shift * gObs + 4500.0 * flash;
+      // Denser streaks are the hotter ones, by a fifth or so either way.
+      float kelvin = DISK_TIN * pow(DISK_IN / r, 0.75) * shift * gObs * (0.8 + 0.4 * clump) + 4500.0 * flash;
       map = heatMap(kelvin);
     }
     if (uView == 3) {
@@ -388,17 +391,20 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
       // through it: the outer disk simply goes dark.
       float s = clamp((shift * gObs - 1.0) / 0.3, -1.0, 1.0) * 0.5 + 0.5;
       vec3 line = mix(vec3(0.35, 0.10, 0.90), vec3(0.20, 0.90, 1.0), s);
-      float reflected = pow(DISK_IN / r, 3.0) * shift * shift * shift * shift;
+      // The corona's light arrives nearly level with the disk, so the streaks
+      // that stand highest catch most of it and the troughs between lie in shade.
+      float reflected = pow(DISK_IN / r, 3.0) * shift * shift * shift * shift * (0.3 + 1.4 * clump * clump);
       // The struck gas is the one thing in the disk hot enough to make X-rays of its own.
       return vec4((line * reflected * 2.2 + vec3(0.8, 0.95, 1.0) * flash * 1.4) * dens * 9.0, dens * 6.5);
     }
     // Opaque gas comes out at the map's own colour. Both maps are of the
     // disk's surface, as the photograph is: gas this hot gets more opaque
     // towards the infrared, not less (that is dust), so the thermal imager
-    // sees no deeper. And both keep only a little of the clumps: they map
-    // speed and temperature, which do not follow the clumps closely.
+    // sees no deeper. The gas's streaks show in both as they do in the
+    // photograph, since denser gas shines more: strongly in a line's light,
+    // less in heat, where the temperature above already carries most of it.
     const float stop = 6.5;
-    return vec4(map * (0.84 + 0.16 * clump) * dens * stop, dens * stop);
+    return vec4(map * (uView == 1 ? 0.45 + 0.75 * clump : 0.75 + 0.3 * clump) * dens * stop, dens * stop);
   }
 
   // Thermal glow: only the inner gas is hot enough to shine by itself.

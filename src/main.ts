@@ -100,7 +100,7 @@ function tick(elapsed: number): void {
     const range = Math.hypot(...renderer.camera.pos);
     ambience.setCloseness((LIMB_RADIUS - range) / (LIMB_RADIUS - ARC_RADIUS));
   }
-  if (probe && cfg.probe && panelsShown && renderer.camera) probe.update(elapsed, renderer.camera, canvas.width / canvas.height, simTime, cfg.shot, renderer.light, renderer.orbitPhase);
+  if (probe && cfg.probe && panelsShown && renderer.camera) probe.update(elapsed, renderer.camera, canvas.width / canvas.height, cfg.shot, renderer.light, renderer.orbitPhase);
 }
 
 window.addEventListener('resize', resize);

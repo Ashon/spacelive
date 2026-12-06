@@ -9,6 +9,7 @@ uniform vec3 uCamPos;
 uniform mat3 uCam;        // columns: right, up, forward
 uniform float uTanFov;
 uniform float uPixAngle;  // radians per pixel
+uniform vec2 uPoint;      // point sources: how much wider to draw them than at full resolution, and the gain that keeps their light the same
 uniform samplerCube uEnv;
 uniform sampler3D uNoise;   // tileable gradient noise, see noiseTexture.ts
 uniform float uEnvTexel;  // radians per cubemap texel
@@ -58,7 +59,7 @@ vec3 starLayer(vec3 cu, mat2 toPixels, float cells, float gain, float power, flo
   vec3 h = hash33(vec3(id, cu.z * 13.0 + seed));
 
   vec2 px = toPixels * ((f - (0.2 + 0.6 * h.xy)) * (2.0 / cells));
-  float I = exp(-0.5 * dot(px, px) / 0.64);
+  float I = exp(-0.5 * dot(px, px) / (0.64 * uPoint.x * uPoint.x)) * uPoint.y;
   vec3 tint = mix(vec3(1.0, 0.62, 0.38), vec3(0.55, 0.74, 1.0), h2.x);
   tint = mix(tint, vec3(1.0), 0.35);
   return tint * (pow(h.z, power) * gain * I);
@@ -438,7 +439,7 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
       float sl2 = dot(sd, sd);
       float sk = clamp(dot(so, sd) / sl2, 0.0, 1.0);
       vec3 miss = so - sd * sk;
-      float wide = uPixAngle * (travel + sk * sqrt(sl2)) * 0.8;
+      float wide = uPixAngle * (travel + sk * sqrt(sl2)) * 0.8 * uPoint.x;
       float q = dot(miss, miss) / (wide * wide);
       starSeen = max(starSeen, T * (exp(-0.5 * q) + 0.012 / (1.0 + 0.12 * q)));
     }
@@ -553,7 +554,7 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
 
   // Hot gas between the camera and the hole glows in front of the shadow
   // whether or not the ray goes on to fall in, so it is not masked out.
-  col += uStarColor * starSeen;
+  col += uStarColor * starSeen * uPoint.y;
   if (uView == 0) col += CORE_LIGHT * vec3(1.0, 0.62, 0.36) * haze * 0.55;
   // Artistic licence: a faint cold shell at the photon sphere. Rays grazing it
   // travel furthest through it, so it gathers into a thin rim around the shadow.
@@ -662,8 +663,8 @@ void main() {
   // The other craft is far too small to resolve at this range: all that
   // shows is a glint of disk light off its sheet, about a pixel across.
   if (uCraftColor.r + uCraftColor.g + uCraftColor.b > 0.0) {
-    float off = acos(clamp(dot(rdLens, uCraftDir), -1.0, 1.0)) / uPixAngle;
-    col += uCraftColor * exp(-1.4 * off * off);
+    float off = acos(clamp(dot(rdLens, uCraftDir), -1.0, 1.0)) / (uPixAngle * uPoint.x);
+    col += uCraftColor * exp(-1.4 * off * off) * uPoint.y;
   }
 
   // The co-orbiting body, over everything else, with its edge softened across one pixel.

@@ -10,7 +10,7 @@ import type { ShotMode } from './scene/camera';
 export const MARK_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round"><defs><mask id="mark-far"><rect width="32" height="32" fill="#fff" stroke="none"/><circle cx="16" cy="16" r="8.5" fill="#000" stroke="none"/></mask></defs><circle cx="16" cy="16" r="7" stroke-width="1.4"/><g transform="rotate(-20 16 16)"><path mask="url(#mark-far)" d="M2 16A14 4.6 0 0 1 30 16" stroke-width="1.2"/><path d="M2 16A14 4.6 0 0 0 30 16" stroke-width="1.2"/></g></svg>';
 
-const SHOTS: ShotMode[] = ['tour', 'arc', 'limb'];
+const SHOTS: ShotMode[] = ['arc', 'limb'];
 
 /** The key shown under the title bar while an instrument map is on screen. */
 const SCALES: Record<Exclude<ViewName, 'wfi'>, { title: string; ticks: [string, string, string]; note: string }> = {

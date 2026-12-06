@@ -175,6 +175,10 @@
       #dossier figure { margin: 0; }
       #dossier .craft3d { display: block; width: 100%; aspect-ratio: 1; cursor: grab; touch-action: none; }
       #dossier .craft3d.turning { cursor: grabbing; }
+      #dossier .states { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+      #dossier .states button { cursor: pointer; padding: 5px 9px; border: 1px solid var(--hud-line); border-radius: 3px; background: none; transition: color 0.2s, border-color 0.2s; }
+      #dossier .states button:is(:hover, :focus-visible) { color: var(--hud-fg); outline: none; }
+      #dossier .states button[aria-pressed="true"] { color: var(--hud-accent); border-color: var(--hud-accent); }
       #dossier figcaption { margin-top: 10px; text-align: center; }
       #dossier section { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--hud-line); }
       #dossier h3 { margin: 0 0 14px; font-weight: 400; }

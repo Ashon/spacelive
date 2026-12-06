@@ -20,7 +20,7 @@ Live: https://deepspacelive.github.io/
 - **Volumetric nebula** — ray-marched with self-shadowed in-scattering and dust absorption.
 - **Film post chain** — HDR, multi-scale bloom, anamorphic streak, chromatic
   aberration, vignette, ACES tonemap, grain.
-- **Observer craft** — three craft in orbit, one per framing, with a card of what the
+- **Observer craft** — two craft in orbit, one per framing, with a card of what the
   one on screen measures: attitude, clocks slowed by its orbit, a light curve, and
   the sound its sensors pick up.
 - **Instrument views** — the same gas as a line-shift map, a temperature map and an
@@ -56,9 +56,9 @@ Set through the host's property panel or the query string, e.g. `index.html?qual
 | `stars` | `0.03` | How much of the stars' light shows; `1` is a long-exposure sky. The default leaves a few faint points |
 | `fps` | `60` | Frame cap; `0` follows the display |
 | `exposure` | `3.67` | Overall brightness |
-| `speed` | `0.05` | Animation speed multiplier (the gas's drift and the tour); the orbits run on the real clock regardless |
+| `speed` | `0.05` | Animation speed multiplier (the gas's drift); the orbits run on the real clock regardless |
 | `scale` | `0` | Fixed scene render scale (0–1]; `0` = dynamic resolution |
-| `shot` | `limb` | Whose picture is shown: `arc` / `limb` are the two craft on circular orbits; `tour` is the third, which swings between them |
+| `shot` | `limb` | Whose picture is shown: `arc` or `limb`, the two craft on circular orbits |
 | `view` | `wfi` | Which instrument: `wfi` photograph, `spm` line-shift map, `tir` temperature map, `xrm` X-ray map |
 | `orbit` | `1` | The sky turns as the craft goes round its orbit, in real time, and the other craft shows in the `limb` picture when it is in frame; `0` holds the sky still |
 | `planet` | `1` | Cinder, the small rocky body that shares SLV-2's orbit, shown in the `limb` picture |
@@ -78,7 +78,7 @@ Set through the host's property panel or the query string, e.g. `index.html?qual
 | `volume` | `0.6` | Ambience volume, 0–1 |
 | `hdr` | `auto` | HDR display output: `auto` / `on` / `off` (see below) |
 | `hdrpeak` | `11.6` | Brightest HDR highlight as a multiple of SDR white |
-| `ui` | `1` | All panels: title bar with the craft and instrument tabs (top left), observer card (bottom left), control panel (top right, see `controls`), copyright line. `0` leaves only the picture. `H` hides them; `1` / `2` / `0` pick arc, limb or the tour |
+| `ui` | `1` | All panels: title bar with the craft and instrument tabs (top left), observer card (bottom left), control panel (top right, see `controls`), copyright line. `0` leaves only the picture. `H` hides them; `1` / `2` pick arc or limb |
 | `probe` | `1` | The observer card |
 | `controls` | `0` | The control panel (top right). On by default only when running the development server |
 | `fade` | `8` | Seconds without pointer movement before the panels fade out; `0` keeps them |
@@ -91,13 +91,12 @@ quality preset (for example `p_bhSteps=60`).
 
 ## The observer craft
 
-The camera is the imager of a craft called Kestrel. Three of them fly:
+The camera is the imager of a craft called Kestrel. Two of them fly:
 
 | Craft | Orbit | Tab |
 | --- | --- | --- |
 | SLV-1 | Circular, 9.6 Schwarzschild radii out | `arc` |
 | SLV-2 | Circular, 11.8 radii out, a little more inclined | `limb` |
-| SLV-3 | Stretched, swinging between the two | `tour` |
 
 They orbit because nothing could hover at this range: holding still ten radii from
 even a very heavy hole takes over a hundred g. The picture is drawn in the craft's own
@@ -129,8 +128,7 @@ an hour, lapping it every eleven days: it is in SLV-2's frame for about four of 
 
 What is simplified: the gas keeps a motion tuned by eye and sped up, turning as one
 body (gas on the craft's own orbit should look nearly still, and the inner gas should
-run ahead of the outer), the tour's swing between the two framings
-is a camera move a few minutes long rather than SLV-3's days-long orbit, and the
+run ahead of the outer), and the
 picture shows everything where it is now, not where it was when its light left
 (light takes about eight hours to cross the disk). The hole does not spin.
 
@@ -237,7 +235,7 @@ to it; no recorded audio is included.
 
 The tone follows the craft. On the inner orbit the gas is denser and the field
 stronger, so the sound is a little brighter and louder (highs +5 dB, lows −3 dB, level
-+1.5 dB); the tour glides between the two. This tilts the spectrum and does not shift
++1.5 dB). This tilts the spectrum and does not shift
 the pitch, because the engine plays a session prepared ahead of time.
 
 ```sh

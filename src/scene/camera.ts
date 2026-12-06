@@ -1,4 +1,4 @@
-import { add, FOV_Y, lookAt, SHOTS, type Shot, type ShotName, type Vec3 } from './layout';
+import { add, FOV_Y, lookAt, SHOTS, type ShotName, type Vec3 } from './layout';
 
 export interface CameraState {
   pos: Vec3;
@@ -8,68 +8,16 @@ export interface CameraState {
   skyGain: number;
 }
 
-export type ShotMode = 'tour' | ShotName;
+/** Which craft's picture is shown. Each flies one orbit and holds one framing. */
+export type ShotMode = ShotName;
 export type Look = '' | 'hole' | 'star';
 
 const mat = new Float32Array(9);
 
-const smooth = (x: number): number => {
-  const t = Math.min(1, Math.max(0, x));
-  return t * t * t * (t * (t * 6 - 15) + 10);
-};
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-
-// Tour timeline: hold each shot, then dolly to the next; loops back to the first.
-const TOUR: { shot: ShotName; hold: number }[] = [
-  { shot: 'arc', hold: 90 },
-  { shot: 'limb', hold: 90 },
-];
-const TRAVEL = 36;
-const TOUR_LENGTH = TOUR.reduce((s, k) => s + k.hold + TRAVEL, 0);
-
-function blendShots(a: Shot, b: Shot, t: number): Shot {
-  return {
-    pos: mix(a.pos, b.pos, t),
-    target: mix(a.target, b.target, t),
-    roll: lerp(a.roll, b.roll, t),
-    // Interpolate focal length geometrically so the zoom rate looks constant.
-    zoom: a.zoom * Math.pow(b.zoom / a.zoom, t),
-    sway: lerp(a.sway, b.sway, t),
-    sky: lerp(a.sky, b.sky, t),
-  };
-}
-
-function currentShot(t: number, mode: ShotMode): Shot {
-  if (mode !== 'tour') return SHOTS[mode];
-  let u = ((t % TOUR_LENGTH) + TOUR_LENGTH) % TOUR_LENGTH;
-  for (let i = 0; i < TOUR.length; i++) {
-    const from = SHOTS[TOUR[i].shot];
-    if (u < TOUR[i].hold) return from;
-    u -= TOUR[i].hold;
-    if (u < TRAVEL) return blendShots(from, SHOTS[TOUR[(i + 1) % TOUR.length].shot], smooth(u / TRAVEL));
-    u -= TRAVEL;
-  }
-  return SHOTS.arc;
-}
-
 /** Distance from the hole of the craft that flies `mode`, without the idle drift. */
-export function stationRange(t: number, mode: ShotMode): number {
-  const [x, y, z] = currentShot(t, mode).pos;
+export function stationRange(mode: ShotMode): number {
+  const [x, y, z] = SHOTS[mode].pos;
   return Math.hypot(x, y, z);
-}
-
-/** Where the tour is: holding `from`, or `progress` of the way to `to`. */
-export function tourPhase(t: number, mode: ShotMode): { from: ShotName; to: ShotName | null; progress: number } {
-  if (mode !== 'tour') return { from: mode, to: null, progress: 0 };
-  let u = ((t % TOUR_LENGTH) + TOUR_LENGTH) % TOUR_LENGTH;
-  for (let i = 0; i < TOUR.length; i++) {
-    if (u < TOUR[i].hold) return { from: TOUR[i].shot, to: null, progress: 0 };
-    u -= TOUR[i].hold;
-    if (u < TRAVEL) return { from: TOUR[i].shot, to: TOUR[(i + 1) % TOUR.length].shot, progress: smooth(u / TRAVEL) };
-    u -= TRAVEL;
-  }
-  return { from: 'arc', to: null, progress: 0 };
 }
 
 /**
@@ -81,12 +29,12 @@ export function computeCamera(
   pointerX: number,
   pointerY: number,
   aspect: number,
-  mode: ShotMode = 'tour',
+  mode: ShotMode = 'limb',
   look: Look = '',
   zoom = 1,
   star?: Vec3,
 ): CameraState {
-  const shot = currentShot(t, mode);
+  const shot = SHOTS[mode];
   const sway = shot.sway;
   const pos = add(shot.pos, [
     (Math.sin(t * 0.021) * 3.2 + Math.sin(t * 0.0083 + 1.3) * 1.6 + pointerX * 1.4) * sway,

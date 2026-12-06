@@ -23,7 +23,7 @@ function settingsUrl(cfg: Config): string {
 /**
  * Live control panel (lil-gui), docked top-right. Most settings are read by
  * the renderer every frame; the ones that change shaders or the baked sky
- * call `rebuild`. Press H to hide or show it; 1 / 2 / 0 pick arc, limb or the tour.
+ * call `rebuild`. Press H to hide or show it; 1 / 2 pick arc or limb.
  */
 export function createControls(
   cfg: Config,
@@ -35,7 +35,7 @@ export function createControls(
   Object.assign(gui.domElement.style, { right: '12px', left: 'auto', top: '12px' });
 
   const camera = gui.addFolder('Camera');
-  camera.add(cfg, 'shot', ['tour', 'arc', 'limb']).name('shot');
+  camera.add(cfg, 'shot', ['arc', 'limb']).name('shot');
   camera.add(cfg, 'view', ['wfi', 'spm', 'tir', 'xrm']).name('instrument');
   camera.add(cfg, 'speed', 0, 5, 0.05).name('animation speed');
   camera.add(cfg, 'parallax').name('pointer parallax');
@@ -96,8 +96,8 @@ export function createControls(
   window.addEventListener('keydown', (e) => {
     // A sheet laid over the picture has the keyboard to itself.
     if (document.querySelector('dialog[open]')) return;
-    // 1 and 2 pick a framing, 0 returns to the tour.
-    const shot = ({ '1': 'arc', '2': 'limb', '0': 'tour' } as const)[e.key as '0' | '1' | '2'];
+    // 1 and 2 pick a craft.
+    const shot = ({ '1': 'arc', '2': 'limb' } as const)[e.key as '1' | '2'];
     if (shot && !(e.target instanceof HTMLInputElement)) {
       cfg.shot = shot;
       gui.controllersRecursive().forEach((c) => c.updateDisplay());

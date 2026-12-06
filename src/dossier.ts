@@ -13,9 +13,9 @@ const PARTS: [string, string][] = [
 ];
 
 const DEPLOY: [string, string][] = [
-  ['Stowed', 'The sheet is wound round the hull’s six sides: a prism 3.6 m across and 5.6 m long.'],
-  ['Unwind', 'A slow spin lets the arms swing out by themselves.'],
-  ['Flatten', 'The creases open in sequence and the ring hinges lock. The pleats then stiffen the sheet like corrugation.'],
+  ['Stowed', 'The sheet is a band 1.5 m tall wound round the hull’s waist, 3.6 m across. The tail is coiled in its can.'],
+  ['Unwind', 'A slow spin lets the six panels peel off the hull, the outermost layer first.'],
+  ['Flatten', 'The cross-folds open last and the hinges at the collar lock.'],
   ['In orbit', 'Fourteen metres across. The tail runs out behind, last.'],
 ];
 
@@ -37,7 +37,7 @@ const PAYLOAD: [string, string, string, string][] = [
 /** Real craft and experiments each idea is borrowed from. Dates and sizes are from their own agencies' pages. */
 const LINEAGE: [string, string][] = [
   ['A sheet spun open', 'IKAROS (JAXA, 2010) spread a square sail 14 m on a side by spinning, with thin-film solar cells set into the membrane. It is the closest thing to Kestrel that has flown.'],
-  ['The flasher fold', 'A JPL and Brigham Young University team built an origami “flasher” solar array in 2013–14: a 1.25 m scale model that wraps round its hub to about a ninth of that width.'],
+  ['The wrapping fold', 'Guest and Pellegrino showed in 1992 how to crease a flat membrane so that it wraps round a hub without stretching; Kestrel’s creases are that fold. A JPL and Brigham Young University team built a relative, the origami “flasher” solar array, in 2013–14: a 1.25 m scale model that wraps to about a ninth of that width.'],
   ['Power and antenna in one sheet', 'Caltech’s SSPD-1 (2023) unfolded a thin structure in orbit and beamed power from a flexible antenna array, steps toward sheets that collect sunlight on one face and transmit from the other.'],
   ['Hiding in the shield’s shadow', 'Parker Solar Probe (2018) keeps everything behind its heat shield; the Webb telescope (2021) keeps its optics on the cold side of a sunshield held taut by cables.'],
   ['A mast that springs from a can', 'Voyager’s magnetometers ride a coilable mast 13 m long, stowed in a canister at launch (1977). NuSTAR (2012) extended a 10 m mast of its own once in orbit.'],
@@ -47,7 +47,7 @@ const LINEAGE: [string, string][] = [
 ];
 
 const SPEC: [string, string][] = [
-  ['Stowed', 'Prism 3.6 m across, 5.6 m long'],
+  ['Stowed', '5.6 m hull · sheet a 1.5 m band, 3.6 m across'],
   ['Deployed', '14 m sheet · 5.6 m hull · 4.4 m tail'],
   ['Imager', '68° field · 35 mm equivalent'],
   ['Power', 'Cells on the sheet’s front, lit by the inner disk'],
@@ -58,8 +58,7 @@ const SPEC: [string, string][] = [
 
 /** One row per craft, reckoned from the same orbit model the picture uses. */
 function fleet(): string {
-  const row = (name: string, orbit: string, r: number | null): string => {
-    if (r === null) return `<tr><td>${name}</td><td>${orbit}</td><td colspan="4">stretched between the two</td></tr>`;
+  const row = (name: string, orbit: string, r: number): string => {
     const hours = (orbitPeriod(r) * RS_SECONDS) / 3600;
     return `<tr><td>${name}</td><td>${orbit}</td><td>${r.toFixed(2)} rs</td><td>${hours.toFixed(0)} h</td><td>${orbitSpeed(r).toFixed(2)} c</td><td>×${clockRate(r).toFixed(3)}</td></tr>`;
   };
@@ -67,7 +66,6 @@ function fleet(): string {
     '<table class="fleet"><thead><tr><th>Craft</th><th>Orbit</th><th>Radius</th><th>Period</th><th>Speed</th><th>Clock</th></tr></thead><tbody>' +
     row('SLV-1', 'Arc', CRAFT_RADIUS.arc) +
     row('SLV-2', 'Limb', CRAFT_RADIUS.limb) +
-    row('SLV-3', 'Transfer', null) +
     '</tbody></table>'
   );
 }
@@ -89,12 +87,13 @@ export function createDossier(): { open(): void } {
     '<header><div><h2>Kestrel</h2><p class="label">Observer craft · design notes</p></div>' +
     '<button type="button" class="close label" aria-label="Close">Close</button></header>' +
     '<div class="body">' +
-    '<div class="lead"><figure><figcaption class="label">Drag to turn · scroll to zoom · double-click to reset</figcaption></figure>' +
+    '<div class="lead"><figure><figcaption class="label">Drag · scroll to zoom · double-click resets</figcaption></figure>' +
     '<div><p>One folded sheet and one sealed hull. The craft leaves as a prism small enough to carry, then unwinds a fourteen-metre origami sheet around its own waist that is its shield, its power plant and its antenna at once. Nothing else sticks out except a single tail, and the hole’s own tide keeps that pointed.</p>' +
-    '<p>Three were built. None of them hovers, since nothing could at this range: each one orbits, and the picture on this page is drawn from its moving seat, so the hole stands still and the sky turns.</p>' +
+    '<p>Two were built. Neither hovers, since nothing could at this range: each one orbits, and the picture on this page is drawn from its moving seat, so the hole stands still and the sky turns.</p>' +
     `${fleet()}</div></div>` +
     `<section><h3 class="label">How it is built</h3><dl class="parts">${list(PARTS)}</dl></section>` +
-    '<section><h3 class="label">The fold</h3><p>The spiral creases bounce off each ring like light off a mirror, and at every joint three folds go one way and one the other. Those are the two conditions for a pattern to fold flat, and the crease positions are solved to meet them. Lens, hull, sheet and tail share one line through the centre of mass, so neither thrust nor tide can twist the craft.</p>' +
+    '<section><h3 class="label">The fold</h3><p>The sheet folds the way a membrane is wrapped round a hub. From each corner of the hull one crease runs on along the hull’s side and a second leaves thirty degrees round from it. Folded, each of the six panels between them hangs from its own side of the hull and winds on over the next ones, three quarters of a turn in all. One cross-fold doubles every panel back, so the whole sheet becomes a band 1.5 m tall round the waist, twelve layers deep at most, with about two centimetres for each.</p>' +
+    '<p>The pattern is worked out backwards from that wound state, and checked: every point of the sheet has a place on the hull, and no distance on it changes on the way. At each joint three folds go one way and one the other, and opposite angles sum to a half turn, the two conditions for layers to lie flat on one another. It is drawn for a sheet with no thickness. A real one would have its creases nudged into shallow curves to make room for the layers beneath. Switch the drawing above to Stowed to see it wound.</p>' +
     `<dl class="steps">${list(DEPLOY, true)}</dl></section>` +
     '<section><h3 class="label">What it carries</h3><table class="payload"><tbody>' +
     PAYLOAD.map(([code, name, what, shown]) => `<tr><th>${code}</th><td><b>${name}</b>${what}</td><td class="label">${shown}</td></tr>`).join('') +
@@ -104,7 +103,24 @@ export function createDossier(): { open(): void } {
     '<p class="note">What is invented: one sheet doing three jobs at once, and thin film and wire surviving the tide and a fifth of the speed of light this close in.</p></section>' +
     `<section><h3 class="label">Specification</h3><dl class="spec">${list(SPEC)}</dl></section>` +
     '</div>';
-  dialog.querySelector('figure')!.prepend(createCraftView());
+  // The drawing, and a switch between the craft as it flies and as it was carried.
+  const view = createCraftView();
+  const states = document.createElement('div');
+  states.className = 'states';
+  const buttons = (['Deployed', 'Stowed'] as const).map((name, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'label';
+    b.textContent = name;
+    b.setAttribute('aria-pressed', String(i === 0));
+    b.addEventListener('click', () => {
+      buttons.forEach((other) => other.setAttribute('aria-pressed', String(other === b)));
+      view.setStowed(i === 1);
+    });
+    return b;
+  });
+  states.append(...buttons);
+  dialog.querySelector('figure')!.prepend(view.canvas, states);
   document.body.append(dialog);
 
   dialog.querySelector('.close')!.addEventListener('click', () => dialog.close());

@@ -51,19 +51,17 @@ export const RS_SECONDS = 985.0 * (HOLE_MASS_SUNS / 1e8);
 export const missionSeconds = (): number => Math.max(0, (Date.now() - DEPLOYED) / 1000);
 
 /**
- * How fast each craft goes round, in radians per far-away second. The two on
- * circular orbits follow from their radii; the one on the stretched orbit
- * averages them. At this hole's size an orbit takes three to four days.
+ * How fast each craft goes round, in radians per far-away second, which
+ * follows from its orbit's radius. At this hole's size an orbit takes three to four days.
  */
 export const CRAFT_RATE = {
   arc: orbitRate(ARC_RADIUS) / RS_SECONDS,
   limb: orbitRate(LIMB_RADIUS) / RS_SECONDS,
-  tour: (orbitRate(ARC_RADIUS) + orbitRate(LIMB_RADIUS)) / 2 / RS_SECONDS,
 } as const;
 
 /** Where a craft is on its orbit at `seconds` after deployment, in radians. Nothing is sped up. */
-/** The radius each craft's orbit is reckoned at; the stretched one by its mean. */
-export const CRAFT_RADIUS = { arc: ARC_RADIUS, limb: LIMB_RADIUS, tour: (ARC_RADIUS + LIMB_RADIUS) / 2 } as const;
+/** The radius of each craft's orbit. */
+export const CRAFT_RADIUS = { arc: ARC_RADIUS, limb: LIMB_RADIUS } as const;
 
 export const craftPhase = (craft: keyof typeof CRAFT_RATE, seconds: number): number => (CRAFT_RATE[craft] * seconds) % (2 * Math.PI);
 

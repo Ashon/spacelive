@@ -362,7 +362,7 @@ export class Renderer {
     let craftVel: [number, number, number] = [0, 0, 0];
     if (this.cfg.motion && this.cfg.orbit) {
       const flat = Math.hypot(cam.pos[0], cam.pos[2]);
-      const v = orbitSpeed(this.cfg.shot === 'tour' ? Math.hypot(...cam.pos) : CRAFT_RADIUS[this.cfg.shot]);
+      const v = orbitSpeed(CRAFT_RADIUS[this.cfg.shot]);
       craftVel = [(-cam.pos[2] / flat) * v, 0, (cam.pos[0] / flat) * v];
     }
 
@@ -439,6 +439,16 @@ export class Renderer {
       }
     }
 
+    // Stars and glints are points: their size is set in display pixels, not in
+    // the scene's own. Drawn a fixed number of scene pixels wide, they doubled
+    // in width, and quadrupled in light, each time dynamic resolution halved
+    // the scene. Below about two thirds of full resolution a point cannot be
+    // drawn any narrower without falling between samples, so from there it
+    // keeps its width in scene pixels and is dimmed to carry the same light.
+    const sceneScale = Math.min(1, rawScene.w / this.canvas.width);
+    const pointWidth = Math.max(sceneScale, 0.6875);
+    const pointGain = (sceneScale / pointWidth) ** 2;
+
     // --- scene (HDR, scaled resolution)
     this.scene
       .use()
@@ -466,6 +476,7 @@ export class Renderer {
       .f1('uLatticePhase', phase)
       .f1('uDustDetail', this.cfg.dustDetail)
       .f1('uPixAngle', (2 * cam.tanFov) / rawScene.h)
+      .f2('uPoint', pointWidth, pointGain)
       .tex('uEnv', 0, gl.TEXTURE_CUBE_MAP, this.baker.texture)
       .tex('uNoise', 1, gl.TEXTURE_3D, this.noise);
     this.draw(rawScene);

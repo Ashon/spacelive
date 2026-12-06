@@ -142,8 +142,8 @@ export interface Config {
   still: boolean;
   /** Bake the whole nebula in the first frame instead of time-slicing it. */
   syncBake: boolean;
-  /** Camera move: a slow tour between the two framings, or hold one of them. */
-  shot: 'tour' | 'arc' | 'limb';
+  /** Whose picture is shown: the craft on the close orbit or the one on the wide orbit. */
+  shot: 'arc' | 'limb';
   /** Which instrument's picture is shown: the imager, the line-shift map, the thermal map or the X-ray map. */
   view: ViewName;
   /** Seconds without pointer movement before every panel fades out; 0 keeps them. */
@@ -261,7 +261,7 @@ export function loadConfig(search = location.search): Config {
     time: num(q.get('t'), DEFAULTS.time, 0, 1e7),
     still: flag('still', DEFAULTS.still),
     syncBake: flag('syncbake', DEFAULTS.syncBake),
-    shot: (['tour', 'arc', 'limb'].includes(q.get('shot') ?? '') ? q.get('shot') : DEFAULTS.shot) as Config['shot'],
+    shot: (['arc', 'limb'].includes(q.get('shot') ?? '') ? q.get('shot') : DEFAULTS.shot) as Config['shot'],
     look: (['hole', 'star'].includes(q.get('look') ?? '') ? q.get('look') : '') as Config['look'],
     zoom: num(q.get('zoom'), DEFAULTS.zoom, 0.2, 40),
     capture: flag('capture', DEFAULTS.capture),

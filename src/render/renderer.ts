@@ -1,8 +1,8 @@
 import { PRESETS, THEMES, resolveQuality, type Config, type QualityName, type QualityPreset } from '../config';
 import { Program } from '../gl/program';
 import { createTarget, destroyTarget, pickFormats, type HdrFormats, type Target } from '../gl/target';
-import { computeCamera, stationRange, type CameraState } from '../scene/camera';
-import { companionPosition, orbitRate, orbitSpeed, TIME_SCALE } from '../scene/orbit';
+import { computeCamera, type CameraState } from '../scene/camera';
+import { companionPosition, craftPhase, missionSeconds, orbitSpeed } from '../scene/orbit';
 import { VIEWS } from '../config';
 import { MOON } from '../scene/layout';
 import { DynRes } from './dynres';
@@ -189,8 +189,6 @@ export class Renderer {
 
   /** How far round its orbit the craft on screen has gone, in radians. */
   orbitPhase = 0;
-  private orbitClock = NaN;
-  private orbitSeeded = false;
 
   /** The camera of the last rendered frame. */
   camera: CameraState | null = null;
@@ -282,17 +280,12 @@ export class Renderer {
   }
 
   render(time: number, dtMs: number, pointerX: number, pointerY: number): void {
-    // Advance the orbit by the animation time that has passed. A jump in time
-    // (a capture seeking, a reset) moves the clock without moving the craft.
-    if (!this.orbitSeeded) {
-      this.orbitPhase = (this.cfg.orbitStart * Math.PI) / 180;
-      this.orbitSeeded = true;
-    }
-    const step = time - this.orbitClock;
-    if (this.cfg.orbit && step > 0 && step < 1) {
-      this.orbitPhase = (this.orbitPhase + orbitRate(stationRange(time, this.cfg.shot)) * TIME_SCALE * step) % (2 * Math.PI);
-    }
-    this.orbitClock = time;
+    // Where the craft is on its orbit follows the real clock, counted from
+    // deployment and not sped up: the same for everyone, whenever they look.
+    // A frozen capture uses the given starting position alone, to be repeatable.
+    const mission = missionSeconds();
+    const start = (this.cfg.orbitStart * Math.PI) / 180;
+    this.orbitPhase = !this.cfg.orbit ? 0 : this.cfg.still ? start : (start + craftPhase(this.cfg.shot, mission)) % (2 * Math.PI);
 
     const gl = this.gl;
     if (gl.isContextLost() || !this.sceneTarget) return;
@@ -345,13 +338,17 @@ export class Renderer {
     let craftColor: [number, number, number] = [0, 0, 0];
     this.companion = null;
     if (this.cfg.shot === 'limb' && this.cfg.orbit) {
-      const p = companionPosition(time);
+      const p = companionPosition(mission);
       const v = [p[0] - cam.pos[0], p[1] - cam.pos[1], p[2] - cam.pos[2]];
       const range = Math.hypot(v[0], v[1], v[2]);
       craftDir = [v[0] / range, v[1] / range, v[2] / range];
-      // Kept to the brightness of a middling star: a fourteen-metre sheet at
-      // this range would not really show at all, so it must not read as an object.
-      const glint = Math.min(0.45, 3.5 / (range * range));
+      // Disk light glancing off the other craft's sheet. By the arithmetic it
+      // would be far too faint to see; it is shown on purpose as a small star,
+      // about as bright as the brightest real one in the frame when it is far
+      // off and a few times brighter as it passes, with a slow shimmer as the
+      // sheet turns in the light.
+      const shimmer = 1 + 0.2 * Math.sin(time * 0.9);
+      const glint = Math.min(0.45, Math.max(0.1, 3.5 / (range * range))) * shimmer;
       // Each instrument sees the other craft in its own way.
       if (view === 0) {
         // The imager: disk light glancing off the sheet.
@@ -400,6 +397,8 @@ export class Renderer {
       .f3('uCraftDir', craftDir)
       .f3('uCraftColor', craftColor)
       .f2('uSkyTurn', Math.cos(this.orbitPhase), Math.sin(this.orbitPhase))
+      .f1('uNebula', this.cfg.nebula)
+      .f1('uStars', this.cfg.stars)
       .f1('uSkyGain', cam.skyGain)
       .f1('uDoppler', this.cfg.doppler)
       .f1('uHorizonGlow', this.cfg.horizonGlow)

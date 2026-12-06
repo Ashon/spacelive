@@ -77,9 +77,29 @@ export interface Config {
   /** Fixed scene scale (0..1]; 0 enables dynamic resolution. */
   scale: number;
   parallax: boolean;
+  /**
+   * How much of the nebula's glow shows: 1 is as baked, 0 leaves only stars.
+   * The default is 0, which is the honest value. A bright emission nebula has
+   * a surface brightness around 1e-5 W/m2/sr; the dust deck the exposure is
+   * set for, lit by the inner disk, is around 1e5. Ten orders of magnitude.
+   */
+  nebula: number;
+  /**
+   * How much of the stars' light shows: 1 is a long-exposure sky, lower leaves
+   * only the brightest. The default is what the exposure allows. A star's
+   * light lands in about one pixel (4.7e-7 sr here), so a star of flux F reads
+   * like a surface of brightness F / 4.7e-7. Even in the densest star cluster
+   * known, a million stars per cubic parsec, the few nearest sun-like stars in
+   * the frame reach about magnitude -10 (3e-4 W/m2), which reads as 6e2
+   * against the deck's 6e4 to 1e5: about one per cent of white. Everything
+   * fainter is lost. 0.01 puts the brightest star in the frame at that level
+   * (measured on the rendered picture); the default is three times that, chosen
+   * by eye so that a few more points show and the turning of the sky can be seen.
+   */
+  stars: number;
   /** Let the sky turn as the craft goes round its orbit. */
   orbit: boolean;
-  /** Where on its orbit the craft starts, in degrees, for reproducible captures. */
+  /** Added to where the craft is on its orbit, in degrees; with `still` it is the whole position. */
   orbitStart: number;
   /** Doppler/redshift asymmetry of the disk: 0 = film look, 1 = physically lopsided. */
   doppler: number;
@@ -144,6 +164,8 @@ export const DEFAULTS: Config = {
   speed: 0.15,
   scale: 0,
   parallax: false,
+  nebula: 0,
+  stars: 0.03,
   orbit: true,
   orbitStart: 0,
   doppler: 0.67,
@@ -198,6 +220,8 @@ export function loadConfig(search = location.search): Config {
     speed: num(q.get('speed'), DEFAULTS.speed, 0, 20),
     scale: num(q.get('scale'), DEFAULTS.scale, 0, 1),
     parallax: flag('parallax', DEFAULTS.parallax),
+    nebula: Math.max(0, Number(q.get('nebula') ?? DEFAULTS.nebula) || 0),
+    stars: Math.max(0, Number(q.get('stars') ?? DEFAULTS.stars) || 0),
     orbit: flag('orbit', DEFAULTS.orbit),
     view: (VIEWS.includes(q.get('view') as ViewName) ? q.get('view') : DEFAULTS.view) as ViewName,
     orbitStart: Number(q.get('phase') ?? DEFAULTS.orbitStart) || 0,

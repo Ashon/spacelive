@@ -1,5 +1,5 @@
 import { stationRange, tourPhase, type CameraState, type ShotMode } from './scene/camera';
-import { clockRate, DEPLOYED, orbitPeriod, orbitSpeed } from './scene/orbit';
+import { clockRate, missionSeconds, orbitPeriod, orbitSpeed, RS_SECONDS } from './scene/orbit';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -215,7 +215,7 @@ export class Probe {
     // A clock in orbit runs slow against one far away, more so the closer in it
     // is. Both clocks count from deployment, so the gap is the same for everyone
     // who opens the page and keeps growing between visits.
-    const mission = Math.max(0, (Date.now() - DEPLOYED) / 1000);
+    const mission = missionSeconds();
     const craft = mission * feed.rate;
     if (mode !== this.shown) {
       this.shown = mode;
@@ -250,8 +250,8 @@ export class Probe {
     set('rate', `×${feed.rate.toFixed(3)}`);
     set('lag', clock(mission - craft));
     set('speed', orbitSpeed(range).toFixed(3), 'c');
-    set('period', orbitPeriod(range).toFixed(0), 'rs/c');
-    set('phase', ((((orbitPhase * deg) % 360) + 360) % 360).toFixed(1), '°');
+    set('period', ((orbitPeriod(range) * RS_SECONDS) / 3600).toFixed(1), 'h');
+    set('phase', ((((orbitPhase * deg) % 360) + 360) % 360).toFixed(3), '°');
 
     // Attitude: world up lands at (mat[1], mat[4]) in the frame, and the view's pitch is its forward y.
     const roll = Math.atan2(cam.mat[1], cam.mat[4]) * deg;

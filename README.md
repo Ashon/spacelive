@@ -1,8 +1,12 @@
 # DeepSpaceLive
 
-A procedural, cinematic 3D space live wallpaper. Everything on screen is generated
-in shaders — no textures, models or runtime dependencies — and the build is a single
-self-contained `index.html` (~290 kB) that any web-wallpaper host can load.
+A procedural, cinematic black hole live wallpaper for the web. The picture is generated
+in shaders, with no textures or models, and the build is a single self-contained
+`index.html` (~310 kB) that any web-wallpaper host can load.
+
+The picture is framed as what an observer craft in orbit round the hole sees. Its
+other instruments can be put on screen instead of the photograph, and a card shows
+what the craft itself measures.
 
 Live: https://deepspacelive.github.io/
 
@@ -15,6 +19,12 @@ Live: https://deepspacelive.github.io/
 - **Volumetric nebula** — ray-marched with self-shadowed in-scattering and dust absorption.
 - **Film post chain** — HDR, multi-scale bloom, anamorphic streak, chromatic
   aberration, vignette, ACES tonemap, grain.
+- **Observer craft** — three craft in orbit, one per framing, with a card of what the
+  one on screen measures: attitude, clocks slowed by its orbit, a light curve, and
+  the sound its sensors pick up.
+- **Instrument views** — the same gas as a line-shift map, a temperature map and an
+  X-ray map, each computed from the physics rather than painted.
+- **Synthesised ambience** — no recording; a synth engine plays in the page.
 
 ## Run
 
@@ -41,11 +51,15 @@ Set through the host's property panel or the query string, e.g. `index.html?qual
 | `quality` | `ultra` | `low` / `medium` / `high` / `ultra`, or `auto` to pick from the GPU name |
 | `theme` | `abyss` | `abyss` / `orchid` / `ember`: the nebula's colours. The panels are always amber |
 | `seed` | `0` | Nebula layout |
+| `nebula` | `0` | How much of the nebula's glow shows; `1` is the full glow. Off by default: see *How bright the sky is* |
+| `stars` | `0.03` | How much of the stars' light shows; `1` is a long-exposure sky. The default leaves a few faint points |
 | `fps` | `70` | Frame cap; `0` follows the display |
 | `exposure` | `3.67` | Overall brightness |
 | `speed` | `0.15` | Animation speed multiplier |
 | `scale` | `0` | Fixed scene render scale (0–1]; `0` = dynamic resolution |
-| `shot` | `limb` | `arc` / `limb` hold a framing; `tour` slowly dollies between the two |
+| `shot` | `limb` | Whose picture is shown: `arc` / `limb` are the two craft on circular orbits; `tour` is the third, which swings between them |
+| `view` | `wfi` | Which instrument: `wfi` photograph, `spm` line-shift map, `tir` temperature map, `xrm` X-ray map |
+| `orbit` | `1` | The sky turns as the craft goes round its orbit, in real time, and the other craft shows in the `limb` picture when it is in frame; `0` holds the sky still |
 | `parallax` | `0` | Camera reacts to the pointer |
 | `doppler` | `0.67` | Doppler/redshift asymmetry of the disk: `0` = film look (symmetric), `1` = fully physical |
 | `flare` | `0.9` | Lens flare strength (veiling glow, anamorphic streak, ghosts); `0` disables |
@@ -56,15 +70,106 @@ Set through the host's property panel or the query string, e.g. `index.html?qual
 | `chroma` | `2.68` | Chromatic aberration (colour fringing towards the frame edges); `0` disables |
 | `dof` | `0` | Depth-of-field blur on dust right in front of the camera; `0` disables |
 | `sound` | `1` | Background ambience (starts after the first click or key press, as browsers require) |
-| `scopes` | `1` | Spectrogram and stereo phase scope of the ambience, in a small panel bottom-left |
+| `scopes` | `1` | Spectrum and stereo phase scope of the ambience, on the observer card |
 | `volume` | `0.6` | Ambience volume, 0–1 |
 | `hdr` | `auto` | HDR display output: `auto` / `on` / `off` (see below) |
 | `hdrpeak` | `11.6` | Brightest HDR highlight as a multiple of SDR white |
-| `ui` | `1` | Control panel, top-right. In a build it starts folded and fades out while the pointer is still. `H` hides it; `1` / `2` / `0` pick arc, limb or the tour |
-| `debug` | `0` | HUD: fps, GPU ms, render scale |
+| `ui` | `1` | All panels: title bar with the craft and instrument tabs (top left), observer card (bottom left), control panel (top right, folded in a build), copyright line. `0` leaves only the picture. `H` hides them; `1` / `2` / `0` pick arc, limb or the tour |
+| `probe` | `1` | The observer card |
+| `fade` | `8` | Seconds without pointer movement before the panels fade out; `0` keeps them |
+| `debug` | `0` | Stats panel: fps, GPU ms, render scale, audio level |
 
 Capture aids: `t=<sec>` start time, `still=1` freeze, `syncbake=1` bake the nebula in one
-frame, `look=hole|moon` + `zoom=<n>` to frame a subject.
+frame, `phase=<deg>` an offset to where the craft is on its orbit, `look=hole|moon` + `zoom=<n>`
+to frame a subject. For profiling, `p_<presetKey>=<n>` overrides one value of the
+quality preset (for example `p_bhSteps=60`).
+
+## The observer craft
+
+The camera is the imager of a craft called Kestrel. Three of them fly:
+
+| Craft | Orbit | Tab |
+| --- | --- | --- |
+| SLV-1 | Circular, 9.9 Schwarzschild radii out | `arc` |
+| SLV-2 | Circular, 12 radii out, a little more inclined | `limb` |
+| SLV-3 | Stretched, swinging between the two | `tour` |
+
+They orbit because nothing could hover at this range: holding still ten radii from
+even a very heavy hole takes over a hundred g. The picture is drawn in the craft's own
+co-moving frame, so the hole and the disk keep their place and the sky turns slowly
+behind them. From SLV-2, SLV-1 shows as a glint on the inner orbit with a marker that
+follows it when it is in frame.
+
+The card along the bottom left reads everything off the camera and the scene:
+
+- **Craft and orbit plan** — an isometric drawing of the craft, and a plan of its orbit
+  with the wedge of sky that is in frame.
+- **Attitude** — the disk's plane as the imager sees it, with roll and pitch.
+- **Clocks** — time since deployment far from the hole, and on the craft, which runs
+  slow by `sqrt(1 - 3 rs / 2r)`. The gap is the same for everyone who opens the page
+  and keeps growing between visits.
+- **Orbit figures** — range, elevation, speed (about 0.21 to 0.24 c), period, phase.
+- **Disk light** — the picture's mean brightness over the last 30 seconds, and the
+  power that gives the craft's sheet. Each craft keeps its own record.
+- **Plasma wave** — the spectrum and stereo phase of the ambience, which is framed as
+  what the craft's tail sensors pick up.
+
+The orbits run on the real clock. The hole is taken to weigh a hundred million suns,
+which makes it about two astronomical units across, and each craft's place on its
+orbit is worked out from the time since deployment (6 December 2026, 03:40 UTC) with
+nothing sped up: one orbit takes about 76 hours for SLV-1 and 101 for SLV-2, and the
+sky turns behind the picture at that rate, about 4 degrees an hour. Everyone who opens
+the page sees the craft in the same places. SLV-1 gains on SLV-2 by about 1.2 degrees
+an hour, so it is in SLV-2's frame for some days and out of it for about a week.
+
+What is simplified: the dust keeps a motion tuned by eye and sped up (dust on the
+craft's own orbit should look nearly still), the tour's swing between the two framings
+is a camera move a few minutes long rather than SLV-3's days-long orbit, and
+aberration from the orbital speed is left out.
+
+### How bright the sky is
+
+The exposure is set for the dust deck, which is lit by the inner disk. Against that,
+almost nothing else in the sky registers, and the defaults follow the arithmetic
+rather than the look:
+
+- **Stars.** A star's light lands in about one pixel (4.7 × 10⁻⁷ sr at this field of
+  view), so a star of flux F reads like a surface of brightness F / 4.7 × 10⁻⁷. The
+  deck is around 6 × 10⁴ to 10⁵ W/m²/sr. A star as bright as Sirius comes to about
+  0.2, some five orders of magnitude short. Only in the densest star clusters, a
+  million stars per cubic parsec, do the handful of nearest stars in the frame reach
+  magnitude −10 or so, which is about one per cent of white. A `stars` value of 0.01
+  puts the brightest star in the frame there; the default is 0.03, three times that,
+  so that a few more points show and the turning of the sky can be seen.
+- **Nebula.** A bright emission nebula has a surface brightness around 10⁻⁵ W/m²/sr,
+  ten orders of magnitude below the deck. `nebula` defaults to 0.
+- **The other craft.** Its glint is the one thing deliberately brighter than it
+  should be: disk light off a fourteen-metre sheet two astronomical units away would
+  be around magnitude 22. It is shown as a small star, about as bright as the
+  brightest real one in the frame, shimmering slowly as the sheet turns.
+
+Both options go up to 1 for a sky that looks like space rather than like a photograph.
+
+## Instrument views
+
+The second group of tabs in the title bar chooses whose picture is on screen. The
+maps use the full physical shift whatever the `doppler` option says, and skip the
+lens effects; a key under the title bar explains the colours.
+
+| View | Shows | Physics |
+| --- | --- | --- |
+| `wfi` | The photograph | Visible light, with the film look |
+| `spm` | How far a spectral line has moved | Blue where gas approaches, red where it leaves, and red everywhere close in, where light loses energy climbing away. Blocked by dust as the photograph is |
+| `tir` | The gas's own temperature | A thin disk cools outwards as `r^-3/4`. Brightness is proportional to temperature at these wavelengths, so the outer dust is nearly as bright as the core, and heat radiation sees about six times deeper into the dust |
+| `xrm` | The energy of the iron line | The corona hugging the hole, and its light reflected off the innermost gas (about `r^-3`). X-rays go about nine times deeper; the dense mid-plane still blocks |
+
+Hawking radiation is not shown in any of them: for a hole this heavy it is about
+6 × 10⁻¹⁶ K, at wavelengths longer than the hole is wide. The inner temperature
+(6000 K) and the depths the maps see to are assumptions, not derived values.
+
+The other craft looks different to each instrument: a glint in `wfi`, the same light
+tinted by the two craft's closing speed in `spm`, a faint cold point in `tir`, and
+nothing in `xrm`.
 
 ## HDR output
 
@@ -89,6 +194,11 @@ flickering noise bands under a long reverb, in the manner of the "Jupiter sounds
 from Voyager's plasma-wave recordings. Its levels were set by measuring such a
 recording (band energy, loudness, stereo width) and matching the synth's offline render
 to it; no recorded audio is included.
+
+The tone follows the craft. On the inner orbit the gas is denser and the field
+stronger, so the sound is a little brighter and louder (highs +5 dB, lows −3 dB, level
++1.5 dB); the tour glides between the two. This tilts the spectrum and does not shift
+the pitch, because the engine plays a session prepared ahead of time.
 
 ```sh
 npm run audio   # needs the Loopromeda repository next to this one (or $LOOPROMEDA)
@@ -122,6 +232,12 @@ does not need Loopromeda. The project file also opens in Loopromeda itself.
 - **Second-order geodesics.** Leapfrog integration keeps neighbouring pixels on the
   same bent path at the same step budget, which removes stair-steps on lensed edges.
 - **Cheap post.** Bloom is a 13-tap/tent mip chain in packed `R11F_G11F_B10F`.
+- **Brightness without a stall.** The light curve reads the smallest bloom level into
+  a pixel buffer and collects it a few frames later, behind a fence, and only while
+  the card is shown.
+- The instrument maps cost more than the photograph, because rays travel further
+  before the gas turns opaque: about 7 ms (`wfi`), 9 ms (`tir`) and 12 ms (`xrm`) a
+  frame at 1920×1080 on the development machine.
 - Rendering pauses while the page is hidden or the host reports it paused.
 
 ## Layout
@@ -131,11 +247,16 @@ src/main.ts              frame loop, input, wallpaper-host hooks
 src/config.ts            presets, themes, query-string options
 src/render/renderer.ts   pass orchestration
 src/render/nebula.ts     cubemap baker
-src/audio/                ambience player and the bundled synth engine
 src/render/noiseTexture.ts  baked 3D noise for the disk
 src/render/dynres.ts     dynamic resolution controller
-src/scene/               camera and object placement
+src/scene/               camera, framings and the orbit model
 src/shaders/             GLSL (scene, nebula bake, bloom, streak, composite)
+src/audio/               ambience player, scopes and the bundled synth engine
+src/brand.ts             title bar: craft and instrument tabs, map key
+src/probe.ts             observer card and the marker on the other craft
+src/telemetry.ts         stats panel
+src/ui.ts                control panel
+src/idle.ts              fading the panels when the pointer rests
 ```
 
 ## Licence

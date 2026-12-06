@@ -18,6 +18,8 @@ uniform int uView;         // which instrument's picture: 0 imager, 1 line-shift
 uniform vec3 uCraftDir;    // direction to the other craft, from the camera
 uniform vec3 uCraftColor;  // how it shows to this instrument; black when it does not
 uniform vec2 uSkyTurn;    // cos, sin of how far the craft has gone round its orbit
+uniform float uNebula;    // how much of the nebula's glow the exposure keeps
+uniform float uStars;     // and how much of the stars' light
 uniform float uSkyGain;   // per-shot sky exposure: tight shots stop down for the disk
 uniform float uDoppler;   // 0 = film look (no approaching/receding asymmetry), 1 = physical
 uniform float uHorizonGlow;
@@ -67,7 +69,9 @@ vec3 sky(vec3 d, vec3 cu, vec2 jx, vec2 jy, float calm) {
   float area = abs(det) / (nominal * nominal);   // sky area per pixel, 1 = unlensed
   float lod = clamp(0.5 * log2(max(area, 1e-6)) + log2(uPixAngle / uEnvTexel), 0.0, 7.0);
   vec4 neb = textureLod(uEnv, d, min(lod + calm * 5.0, 7.0));
-  neb.rgb *= mix(1.0, 0.16, calm);
+  // A camera exposed for the disk would hardly record a nebula at all, so its
+  // glow is turned well down; its dust still dims the stars behind it (neb.a).
+  neb.rgb *= mix(1.0, 0.16, calm) * uNebula;
 
   // Derivatives are meaningless across cube-face seams and occlusion edges.
   if (area < 0.02 || area > 40.0) return neb.rgb;
@@ -79,7 +83,7 @@ vec3 sky(vec3 d, vec3 cu, vec2 jx, vec2 jy, float calm) {
 #if STAR_LAYERS > 2
   st += starLayer(cu, toPixels, 110.0, 0.32, 4.0, 0.7, 41.0);
 #endif
-  return neb.rgb + st * flux * mix(0.1, 1.0, neb.a) * mix(1.0, 0.55, calm);
+  return neb.rgb + st * uStars * flux * mix(0.1, 1.0, neb.a) * mix(1.0, 0.55, calm);
 }
 
 // ---------------------------------------------------------------- black hole

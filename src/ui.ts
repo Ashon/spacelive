@@ -5,7 +5,7 @@ import { DEFAULTS, THEMES, type Config } from './config';
 const PARAM: Partial<Record<keyof Config, string>> = {
   quality: 'quality', theme: 'theme', seed: 'seed', shot: 'shot', fps: 'fps', exposure: 'exposure',
   speed: 'speed', doppler: 'doppler', flare: 'flare', horizonGlow: 'glow', shadowHold: 'shadow',
-  sound: 'sound', scopes: 'scopes', volume: 'volume', dof: 'dof', grain: 'grain', chroma: 'chroma', dustDetail: 'dust', hdr: 'hdr', hdrPeak: 'hdrpeak', parallax: 'parallax', orbit: 'orbit', view: 'view', debug: 'debug', probe: 'probe', uiFade: 'fade',
+  sound: 'sound', scopes: 'scopes', volume: 'volume', dof: 'dof', grain: 'grain', chroma: 'chroma', dustDetail: 'dust', hdr: 'hdr', hdrPeak: 'hdrpeak', parallax: 'parallax', orbit: 'orbit', nebula: 'nebula', stars: 'stars', view: 'view', debug: 'debug', probe: 'probe', uiFade: 'fade',
 };
 
 /** Builds a shareable URL holding every setting that differs from its default. */
@@ -65,6 +65,8 @@ export function createControls(
   render.add(cfg, 'quality', ['auto', 'low', 'medium', 'high', 'ultra']).onChange(rebuild);
   render.add(cfg, 'theme', Object.keys(THEMES)).onChange(rebuild);
   render.add(cfg, 'seed', 0, 999, 1).name('nebula seed').onFinishChange(rebuild);
+  render.add(cfg, 'nebula', 0, 1, 0.01).name('nebula brightness');
+  render.add(cfg, 'stars', 0, 1, 0.01).name('star brightness');
   render.add(cfg, 'hdr', ['auto', 'on', 'off']).name('HDR output').onChange(rebuild);
   render.add(cfg, 'fps', 0, 144, 1).name('fps cap (0 = display)');
   render.add(cfg, 'debug').name('stats').onChange(soundChanged);

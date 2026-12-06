@@ -47,7 +47,7 @@
       #dock {
         position: fixed; right: 14px; bottom: 44px; z-index: 2; width: 272px; box-sizing: border-box; pointer-events: none;
         padding: 12px 14px 13px; border-radius: var(--hud-radius);
-        background: var(--hud-glass); backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15);
+        background: var(--hud-glass); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
         color: var(--hud-fg); font: 10px/1.2 var(--hud-mono); font-variant-numeric: tabular-nums;
       }
       #dock section + section:not([hidden]) { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hud-line); }
@@ -67,7 +67,7 @@
       #brand {
         position: fixed; left: 14px; top: 14px; z-index: 2; display: flex; align-items: center; box-sizing: border-box; height: 34px; padding: 0 6px 0 14px;
         border-radius: var(--hud-radius); background: var(--hud-glass);
-        backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15);
+        -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
         color: var(--hud-fg); user-select: none; -webkit-user-select: none;
       }
       #brand[hidden] { display: none; }
@@ -92,7 +92,7 @@
       #scale {
         position: fixed; left: 14px; top: 56px; z-index: 2; width: 244px; padding: 10px 14px 11px; pointer-events: none;
         border-radius: var(--hud-radius); background: var(--hud-glass);
-        backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15);
+        -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
         color: var(--hud-fg); font: 10px/1.2 var(--hud-mono);
       }
       #scale[hidden] { display: none; }
@@ -106,7 +106,7 @@
       /* Copyright line, bottom right; the stats panel, when shown, sits just above it. */
       #credit {
         position: fixed; right: 14px; bottom: 14px; z-index: 2; padding: 7px 11px; white-space: nowrap; border-radius: var(--hud-radius);
-        background: var(--hud-glass); backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15);
+        background: var(--hud-glass); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
         font: 7.5px/1 var(--hud-mono); letter-spacing: 0.17em; text-transform: uppercase; color: var(--hud-dim);
       }
       #credit[hidden] { display: none; }
@@ -118,7 +118,7 @@
       #probe {
         position: fixed; left: 14px; bottom: 14px; z-index: 2; width: 516px; max-width: calc(100vw - 56px); padding: 11px 14px 12px; pointer-events: none;
         border-radius: var(--hud-radius); background: var(--hud-glass);
-        backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15);
+        -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
         color: var(--hud-fg); font: 10px/1.2 var(--hud-mono); font-variant-numeric: tabular-nums;
       }
       #probe .head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; padding-bottom: 9px; border-bottom: 1px solid var(--hud-line); }
@@ -159,12 +159,12 @@
       /* The same sheet of glass as the card it opens from, and the same type: small tracked labels in mono, hairline rules, light text. Only the reading text is larger. */
       #dossier {
         width: min(820px, calc(100vw - 40px)); max-height: min(800px, calc(100vh - 40px)); padding: 0; overflow: hidden; border: 0; border-radius: var(--hud-radius);
-        background: var(--hud-glass); backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15);
+        background: var(--hud-glass); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
         color: var(--hud-fg); font: 10px/1.2 var(--hud-mono); font-variant-numeric: tabular-nums;
       }
       #dossier[open] { display: flex; flex-direction: column; animation: dossier-in 0.25s ease-out; }
       /* Everything behind the sheet goes out of focus, so the picture and the panels under it do not compete with the text. */
-      #dossier::backdrop { background: rgba(0, 0, 0, 0.34); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+      #dossier::backdrop { background: rgba(0, 0, 0, 0.34); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
       @keyframes dossier-in { from { opacity: 0; transform: translateY(8px); } }
       #dossier .label { font: 7.5px/1 var(--hud-mono); letter-spacing: 0.17em; text-transform: uppercase; color: var(--hud-dim); }
       #dossier header { display: flex; align-items: baseline; gap: 12px; margin: 0 18px; padding: 15px 0 12px; border-bottom: 1px solid var(--hud-line); }
@@ -234,7 +234,7 @@
       }
       .lil-gui.lil-root {
         background: var(--hud-glass); border-radius: var(--hud-radius); overflow: hidden auto;
-        backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15);
+        -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
       }
       /* The open control panel stops above the stats panel and scrolls inside itself. */
       body:has(#dock:not([hidden])) .lil-gui.lil-root { max-height: calc(100vh - 220px) !important; }

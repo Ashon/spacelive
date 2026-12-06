@@ -570,6 +570,7 @@ export class Renderer {
       .f1('uAmber', this.cfg.amber)
       .f1('uStreaks', this.cfg.streaks)
       .f1('uThick', this.cfg.thick)
+      .f1('uOrbitR', CRAFT_RADIUS[this.cfg.shot])
       .f3('uCraftVel', craftVel)
       .f1('uHorizonGlow', this.cfg.horizonGlow)
       .f2('uJitter', jitter[0], jitter[1])

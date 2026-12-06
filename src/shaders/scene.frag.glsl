@@ -27,6 +27,7 @@ uniform float uStars;     // and how much of the stars' light
 uniform float uSkyGain;   // per-shot sky exposure: tight shots stop down for the disk
 uniform float uDoppler;   // 0 = film look (no approaching/receding asymmetry), 1 = physical
 uniform vec3 uCraftVel;   // the camera craft's own velocity as a fraction of c; zero = treat it as standing still
+uniform float uOrbitR;    // the radius the camera craft orbits at: gas there keeps pace with it
 uniform float uThick;     // the disk's thickness against the one the picture was composed with: 1 = billowing deck (art), towards 0 = the thin sheet cool gas would really settle into
 uniform float uStreaks;   // the gas's texture: 0 = billowing clouds lit and shadowed by the core (art), 1 = sheared streaks glowing by their own heat (physical)
 uniform float uAmber;     // extra reddening of the lit gas, as dust would add: 0 = none (physical), 1 = the old amber look
@@ -157,14 +158,24 @@ float tnoise(vec3 p) {
   return texture(uNoise, (i + f + 0.5) / 128.0).r * 2.07;
 }
 
+// How far the gas at radius r has gone round, as the craft sees it. Gas goes
+// round faster the nearer the hole it is, as r^-3/2, and the craft goes round
+// with it: gas at the craft's own radius keeps pace and stands still in the
+// picture, gas further in runs ahead, gas further out falls behind. (The
+// ratio between radii is the real one; the rate as a whole is the animation's.)
+const float GAS_RATE = 0.018;   // radians per unit of time at r = 9
+float gasTurn(float r) {
+  return uTime * GAS_RATE * (pow(9.0 / r, 1.5) - pow(9.0 / uOrbitR, 1.5));
+}
+
 // Sheared filaments: every octave stretches further along the orbit.
 // `footR` is the radial distance one sample stands for; octaves finer than
 // that are dropped instead of aliasing into moire along the ray.
 //
-// The whole field orbits as one body, so it never winds up and needs no
-// periodic reset. Octaves differ in rate only by a sliver: enough for the
-// pattern to evolve over minutes, not enough for layers to visibly slide
-// through each other, which read as churning rather than rotation.
+// The pattern is given an angle that has already been turned by the gas's
+// own orbit (see `gasTurn` and the rings in `diskSample`); here the octaves
+// differ in rate only by a sliver: enough for the pattern to evolve over
+// minutes, not enough for layers to visibly slide through each other.
 float diskStreaks(float r, float ang, float vz, float footR, int octaves) {
   vec3 f = vec3(1.0);
   float a = 0.5;
@@ -177,7 +188,7 @@ float diskStreaks(float r, float ang, float vz, float footR, int octaves) {
     // Full strength while a wavelength spans 4 samples, gone below 1.5 (Nyquist margin).
     float w = saturate((lambda / footR - 2.0) / 2.0);
     if (w <= 0.0) break;
-    float ai = ang - uTime * (0.018 + 0.0012 * float(i));
+    float ai = ang - uTime * 0.0012 * float(i);
     vec3 q = vec3(r * radial + vz * 0.25, cos(ai) * 2.1, sin(ai) * 2.1);
     s += a * w * tnoise(q * f + float(i) * 17.3);
     f *= vec3(2.5, 1.75, 1.75);
@@ -194,42 +205,26 @@ float diskStreaks(float r, float ang, float vz, float footR, int octaves) {
 // six times round the noise's circle; the disk repeats every sixty degrees,
 // more than a frame ever shows of the gas close by.)
 //
-// These are also the one part of the gas that does not turn as a single body.
-// Gas nearer the hole goes round faster, as r^-3/2, so eddies on neighbouring
-// radii slide past each other and are drawn out further as they go. A pattern
-// sheared for ever would wind up into rings, so two copies are kept, each
-// sheared for a while and then started afresh, half a cycle apart, and
-// cross-faded: at any moment the one that is mid-way through shows most.
+// Eddies do not last: the third coordinate drifts slowly, so each one fades
+// into another over a few minutes instead of being carried round for ever.
 float diskEddies(float r, float ang, float vz, float footR) {
-  const float CYCLE = 40.0;
-  // How much faster than the pattern as a whole this radius goes round.
-  float lead = 0.018 * (pow(9.0 / r, 1.5) - 1.0);
+  float aj = ang * 6.0;
   float s = 0.0;
-  float norm = 0.0;
-  for (int j = 0; j < 2; j++) {
-    float turn = uTime / CYCLE + 0.5 * float(j);
-    float ph = fract(turn);
-    float share = 1.0 - abs(2.0 * ph - 1.0);
-    float aj = (ang - lead * (ph - 0.5) * CYCLE) * 6.0;
-    float seed = floor(turn) * 7.3 + float(j) * 13.1;
-    float a = 0.6;
-    float k = 1.0;
-    for (int i = 0; i < 2; i++) {
-      float lambda = r / (60.0 * k);
-      // A looser limit than the filaments get: an eddy is only a few samples
-      // across along a ray that runs inwards, and has to survive that to show
-      // on the deck under the craft. Frames add up to cover the difference.
-      float w = saturate(lambda / footR - 1.0);
-      if (w <= 0.0) break;
-      vec3 q = vec3(log(r) * 60.0 * k + vz * 0.6, cos(aj) * 2.5 * k, sin(aj) * 2.5 * k);
-      s += share * a * w * tnoise(q + float(i) * 31.7 + seed);
-      k *= 2.2;
-      a *= 0.55;
-    }
-    norm += share * share;
+  float a = 0.6;
+  float k = 1.0;
+  for (int i = 0; i < 2; i++) {
+    float lambda = r / (60.0 * k);
+    // A looser limit than the filaments get: an eddy is only a few samples
+    // across along a ray that runs inwards, and has to survive that to show
+    // on the deck under the craft. Frames add up to cover the difference.
+    float w = saturate(lambda / footR - 1.0);
+    if (w <= 0.0) break;
+    vec3 q = vec3(log(r) * 60.0 * k + vz * 0.6 + uTime * 0.02 * k, cos(aj) * 2.5 * k, sin(aj) * 2.5 * k);
+    s += a * w * tnoise(q + float(i) * 31.7);
+    k *= 2.2;
+    a *= 0.55;
   }
-  // Two half-shown copies have less contrast than one whole one: make it up.
-  return s / sqrt(max(norm, 1e-4));
+  return s;
 }
 
 // Isotropic billows in the co-rotating frame, from cloud-sized lumps down to
@@ -285,21 +280,41 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
   // Billows can stand up to 1.6x taller than the mean slab (see `puff` below).
   if (radial * pow(vert, 0.39) < 0.0005) return vec4(0.0);
   float ang = atan(c.z, c.x);
-  float spin = uTime * 0.018;
 
-  // Without billows the filaments carry all the detail, so they get two finer octaves.
-  float n = diskStreaks(r, ang, vz, footR, DISK_OCT + (uStreaks > 0.5 ? 2 : 0));
-  // Billows only matter where the filaments leave the outcome open: skip them
-  // where the gas is certainly empty or certainly solid.
+  // The gas does not turn as one body. A pattern turned by a different amount
+  // at every radius would wind up into rings within a few orbits, so the disk
+  // is cut into rings 8% of their radius wide, each turning whole at its own
+  // rate, and neighbours are blended where they meet. Nothing winds up, and
+  // the rings slide past each other as the gas does.
+  const float RING = 0.077;
+  float u = log(r) / RING;
+  float ring = floor(u);
+  float blend = smoothstep(0.3, 0.7, u - ring);
+  float n = 0.0;
   float grit = 0.0;
-  if (uStreaks < 1.0 && n > -0.95 && n < 1.3) {
-    grit = diskClumps(r, ang - spin, vz * H, foot);
-    n += 0.85 * grit * (1.0 - uStreaks);
+  float turned = ang;   // the angle in the ring this point mostly belongs to
+  for (int j = 0; j < 2; j++) {
+    float share = j == 0 ? 1.0 - blend : blend;
+    if (share <= 0.0) continue;
+    float a = ang - gasTurn(exp((ring + float(j)) * RING));
+    if (share >= 0.5) turned = a;
+    // Without billows the filaments carry all the detail, so they get two finer octaves.
+    float p = diskStreaks(r, a, vz, footR, DISK_OCT + (uStreaks > 0.5 ? 2 : 0));
+    // Billows only matter where the filaments leave the outcome open: skip them
+    // where the gas is certainly empty or certainly solid.
+    if (uStreaks < 1.0 && p > -0.95 && p < 1.3) {
+      float g = diskClumps(r, a, vz * H, foot);
+      grit += share * g;
+      p += 0.85 * g * (1.0 - uStreaks);
+    }
+    if (uStreaks > 0.0) p += 0.5 * uStreaks * diskEddies(r, a, vz, footR);
+    n += share * p;
   }
-  if (uStreaks > 0.0) n += 0.5 * uStreaks * diskEddies(r, ang - spin, vz, footR);
+  // Two half-shown rings have less contrast than one whole one: make it up.
+  n /= sqrt(blend * blend + (1.0 - blend) * (1.0 - blend));
 
   // Trailing two-armed spiral density wave + concentric gaps.
-  float spiral = 0.72 + 0.28 * sin(2.0 * (ang - spin * 1.3) + 5.5 * log(r));
+  float spiral = 0.72 + 0.28 * sin(2.0 * (ang - gasTurn(7.5)) + 5.5 * log(r));
   float rings = 0.6 + 0.4 * n1(r * 2.1 + 3.0);
   // The rim. A disk has no outer wall: past where the craft fly the gas thins
   // until only its densest strands are left, and it closes down to a third of
@@ -424,7 +439,7 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
     float relief = 1.0;
     float reliefAmt = saturate((0.03 - foot) / 0.015);
     if (reliefAmt > 0.0) {
-      float towards = diskClumps(r - 0.05, ang - spin, vz * H, foot * 2.5);
+      float towards = diskClumps(r - 0.05, turned, vz * H, foot * 2.5);
       relief = mix(1.0, clamp(exp(-3.0 * (towards - grit)), 0.3, 2.0), reliefAmt);
     }
     float occTall = 0.7 + 0.9 * occ;

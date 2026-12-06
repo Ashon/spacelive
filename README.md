@@ -135,9 +135,17 @@ sky turns behind the picture at that rate, 4 to 5 degrees an hour. Everyone who 
 the page sees the craft in the same places. SLV-1 gains on SLV-2 by about 1.4 degrees
 an hour, lapping it every eleven days: it is in SLV-2's frame for about four of them.
 
-What is simplified: the gas keeps a motion tuned by eye and sped up, turning as one
-body (gas on the craft's own orbit should look nearly still, and the inner gas should
-run ahead of the outer; with `streaks=1` its eddies do). The
+The gas goes round faster the nearer the hole it is, as `r^-3/2`, and it is drawn
+from the craft's seat: gas on the craft's own orbit keeps pace with it and stands
+still in the picture, the inner gas runs ahead (five times the craft's own rate at
+the inner edge) and the outer gas falls behind. A pattern turned by a different
+amount at every radius would wind up into rings within a few orbits, so the disk is
+cut into rings 8% of their radius wide, each turning whole at its own rate and
+blended into its neighbours; real turbulence avoids the same fate by making its
+pattern afresh every orbit.
+
+What is simplified: the ratio between radii is the real one, but the rate as a whole
+is tuned by eye and sped up (`speed`), and there is no shear inside a ring. The
 picture shows everything where it is now, not where it was when its light left
 (light takes about eight hours to cross the disk). The hole does not spin.
 

@@ -119,10 +119,36 @@ export class Probe {
   constructor(readonly host: HTMLElement) {
     const head = document.createElement('div');
     head.className = 'head';
-    head.innerHTML = '<span class="name">Kestrel</span><button type="button" class="notes label">Design notes</button><span class="label unit"></span>';
+    head.innerHTML =
+      '<span class="name">Kestrel</span><button type="button" class="notes label">Design notes</button><span class="label unit"></span>' +
+      `<button type="button" class="fold label"><svg xmlns="${NS}" viewBox="-5 -3 10 6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M-3.5 1.5 0 -1.5 3.5 1.5"/></svg></button>`;
     this.unit = head.querySelector('.unit') as HTMLElement;
     const dossier = createDossier();
     head.querySelector('.notes')!.addEventListener('click', () => dossier.open());
+    // The card folds down to its head. On a small screen it would cover the
+    // picture, so it starts folded there; the choice, once made, is kept.
+    const fold = head.querySelector('.fold') as HTMLButtonElement;
+    const setFolded = (folded: boolean): void => {
+      host.classList.toggle('folded', folded);
+      fold.setAttribute('aria-expanded', String(!folded));
+      fold.setAttribute('aria-label', folded ? 'Show the observer card' : 'Fold the observer card');
+    };
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem('deepspacelive.card');
+    } catch {
+      // Storage can be unavailable (private windows, wallpaper hosts): the default applies.
+    }
+    setFolded(stored === null ? window.matchMedia('(max-width: 720px)').matches : stored === 'folded');
+    fold.addEventListener('click', () => {
+      const folded = !host.classList.contains('folded');
+      setFolded(folded);
+      try {
+        localStorage.setItem('deepspacelive.card', folded ? 'folded' : 'open');
+      } catch {
+        // Not kept, then.
+      }
+    });
 
     const figures = document.createElement('div');
     figures.className = 'figures';

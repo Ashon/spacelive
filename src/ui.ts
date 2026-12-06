@@ -94,6 +94,8 @@ export function createControls(
   if (!cfg.controls) gui.hide();
 
   window.addEventListener('keydown', (e) => {
+    // A sheet laid over the picture has the keyboard to itself.
+    if (document.querySelector('dialog[open]')) return;
     // 1 and 2 pick a framing, 0 returns to the tour.
     const shot = ({ '1': 'arc', '2': 'limb', '0': 'tour' } as const)[e.key as '0' | '1' | '2'];
     if (shot && !(e.target instanceof HTMLInputElement)) {

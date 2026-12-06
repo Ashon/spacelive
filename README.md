@@ -296,6 +296,8 @@ src/brand.ts             title bar: craft and instrument tabs, map key
 src/probe.ts             observer card and the marker on the other craft
 src/telemetry.ts         stats panel
 src/ui.ts                control panel
+src/dossier.ts           the craft's design notes, opened from the observer card
+src/craft3d.ts           the craft as a line model that can be turned by dragging
 src/idle.ts              fading the panels when the pointer rests
 ```
 

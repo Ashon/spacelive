@@ -1,4 +1,5 @@
 import { stationRange, tourPhase, type CameraState, type ShotMode } from './scene/camera';
+import { createDossier } from './dossier';
 import { clockRate, CRAFT_RADIUS, missionSeconds, orbitPeriod, orbitSpeed, RS_SECONDS } from './scene/orbit';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -113,8 +114,10 @@ export class Probe {
   constructor(readonly host: HTMLElement) {
     const head = document.createElement('div');
     head.className = 'head';
-    head.innerHTML = '<span class="name">Kestrel</span><span class="label"></span>';
-    this.unit = head.querySelector('.label') as HTMLElement;
+    head.innerHTML = '<span class="name">Kestrel</span><button type="button" class="notes label">Design notes</button><span class="label unit"></span>';
+    this.unit = head.querySelector('.unit') as HTMLElement;
+    const dossier = createDossier();
+    head.querySelector('.notes')!.addEventListener('click', () => dossier.open());
 
     const figures = document.createElement('div');
     figures.className = 'figures';

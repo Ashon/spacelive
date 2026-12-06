@@ -344,13 +344,22 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
       // gas comes towards the craft, redder where it leaves, and redder
       // everywhere close in, where light loses energy climbing away from the hole.
       float s = clamp((shift * gObs - 1.0) / 0.3, -1.0, 1.0);
-      map = s < 0.0 ? mix(vec3(0.40, 0.39, 0.38), vec3(0.90, 0.14, 0.07), -s)
-                    : mix(vec3(0.40, 0.39, 0.38), vec3(0.08, 0.33, 1.0), s);
+      // The colour leaves grey early and gently, so a small shift already shows
+      // and the map shades from one side to the other with no hard zones.
+      float hue = pow(abs(s), 0.75);
+      map = mix(vec3(0.36, 0.35, 0.34), s < 0.0 ? vec3(0.90, 0.16, 0.08) : vec3(0.10, 0.36, 1.0), hue);
+      // This is an instrument, not a diagram: a shift can only be read off a
+      // line bright enough to record. The line's light falls off steeply
+      // away from the hole, and more on the side going away, so the map is
+      // brightest close in and fades out to nothing towards the rim, as the
+      // signal does, with no floor under it.
+      map *= pow(saturate(1.3 * pow(DISK_IN / r, 3.0) * shift * shift * shift), 0.6);
     } else {
       // Thermal imager: the gas's own temperature. A thin disk cools outwards
       // as r^-3/4, and the craft sees that temperature scaled by the same shift.
       // At these wavelengths brightness rises only in proportion to
-      // temperature, so the cool outer dust is nearly as bright as the core.
+      // temperature, so the cool outer gas is a third as bright as the core
+      // and stays in the picture, where the other instruments lose it.
       float kelvin = DISK_TIN * pow(DISK_IN / r, 0.75) * shift * gObs + 4500.0 * flash;
       map = heatMap(kelvin);
     }
@@ -358,22 +367,23 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
       // X-ray monitor. The disk of a hole this size is far too cool to shine in
       // X-rays itself; what the monitor sees is the corona's light reflected
       // off the innermost gas, strongest at the inner edge (about r^-3) and
-      // carrying an iron line whose energy is moved by the same shift. X-rays
-      // go through about nine times more gas than visible light does:
-      // the billows on top of the deck vanish, and only the dense mid-plane,
-      // which stops everything, still hides what is behind it.
+      // carrying an iron line whose energy is moved by the same shift. Cool
+      // gas stops X-rays of this energy at least as well as it stops light,
+      // so the reflection comes off the disk's surface and nothing shows
+      // through it: the outer disk simply goes dark.
       float s = clamp((shift * gObs - 1.0) / 0.3, -1.0, 1.0) * 0.5 + 0.5;
       vec3 line = mix(vec3(0.35, 0.10, 0.90), vec3(0.20, 0.90, 1.0), s);
       float reflected = pow(DISK_IN / r, 3.0) * shift * shift * shift * shift;
       // The struck gas is the one thing in the disk hot enough to make X-rays of its own.
-      return vec4((line * reflected * 2.2 + vec3(0.8, 0.95, 1.0) * flash * 1.4) * dens, dens * 0.72);
+      return vec4((line * reflected * 2.2 + vec3(0.8, 0.95, 1.0) * flash * 1.4) * dens * 9.0, dens * 6.5);
     }
-    // Keep the clumps readable; opaque gas comes out at the map's own colour.
-    // Heat radiation is stopped about six times less than visible light, so the
-    // thermal map sees some way into the deck; the line-shift map uses visible
-    // light and is blocked exactly as the photograph is.
-    float stop = uView == 2 ? 1.1 : 6.5;
-    return vec4(map * (0.6 + 0.4 * clump) * dens * stop, dens * stop);
+    // Opaque gas comes out at the map's own colour. Both maps are of the
+    // disk's surface, as the photograph is: gas this hot gets more opaque
+    // towards the infrared, not less (that is dust), so the thermal imager
+    // sees no deeper. And both keep only a little of the clumps: they map
+    // speed and temperature, which do not follow the clumps closely.
+    const float stop = 6.5;
+    return vec4(map * (0.84 + 0.16 * clump) * dens * stop, dens * stop);
   }
 
   // Thermal glow: only the inner gas is hot enough to shine by itself.

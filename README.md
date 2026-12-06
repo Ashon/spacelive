@@ -222,13 +222,13 @@ lens effects; a key under the title bar explains the colours.
 | View | Shows | Physics |
 | --- | --- | --- |
 | `wfi` | The photograph | Visible light, with the film look |
-| `spm` | How far a spectral line has moved | Blue where gas approaches, red where it leaves, and red everywhere close in, where light loses energy climbing away. Blocked by the gas as the photograph is |
-| `tir` | The gas's own temperature | A thin disk cools outwards as `r^-3/4`. Brightness is proportional to temperature at these wavelengths, so the outer gas is nearly as bright as the core, and heat radiation sees about six times deeper into it |
-| `xrm` | The energy of the iron line | The corona, a compact cloud of very hot gas over the inner disk, and its light reflected off the innermost gas (about `r^-3`). X-rays go about nine times deeper; the dense mid-plane still blocks |
+| `spm` | How far a spectral line has moved | Blue where gas approaches, red where it leaves, and red everywhere close in, where light loses energy climbing away. A shift can only be read off a line bright enough to record, so the map is as bright as the line: strong close in and on the approaching side, fading out to nothing towards the rim |
+| `tir` | The gas's own temperature | A thin disk cools outwards as `r^-3/4`. Brightness is proportional to temperature at these wavelengths, so the outer gas is still a third as bright as the core and stays in the picture where the other instruments lose it. It shows the disk's surface, as the photograph does: hot gas gets more opaque towards the infrared, not less |
+| `xrm` | The energy of the iron line | The corona, a compact cloud of very hot gas over the inner disk, and its light reflected off the surface of the innermost gas (about `r^-3`), so the outer disk goes dark. Cool gas stops X-rays of this energy at least as well as it stops light: nothing shows through the disk |
 
 Hawking radiation is not shown in any of them: for a hole this heavy it is about
 6 × 10⁻¹⁶ K, at wavelengths longer than the hole is wide. The inner temperature
-(6000 K) and the depths the maps see to are assumptions, not derived values.
+(6000 K) is an assumption, not a derived value.
 
 The star shows in `spm` in the colour of its own shift and in `tir` as a hot point,
 and not at all in `xrm`. The other craft looks different to each instrument: a glint in `wfi`, the same light

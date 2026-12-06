@@ -15,7 +15,8 @@ Live: https://deepspacelive.github.io/
   volumetric slab: hot inner gas that glows, and outer dust that is lit by that core,
   with billowing clumps that catch the light and shadow each other. Doppler beaming,
   gravitational redshift, spiral density waves, and a star in orbit round the hole,
-  found along the same bent rays so that it is lensed like everything else.
+  found along the same bent rays so that it is lensed like everything else. A small
+  glowing rock, Cinder, shares the outer craft's orbit.
 - **Volumetric nebula** — ray-marched with self-shadowed in-scattering and dust absorption.
 - **Film post chain** — HDR, multi-scale bloom, anamorphic streak, chromatic
   aberration, vignette, ACES tonemap, grain.
@@ -60,7 +61,7 @@ Set through the host's property panel or the query string, e.g. `index.html?qual
 | `shot` | `limb` | Whose picture is shown: `arc` / `limb` are the two craft on circular orbits; `tour` is the third, which swings between them |
 | `view` | `wfi` | Which instrument: `wfi` photograph, `spm` line-shift map, `tir` temperature map, `xrm` X-ray map |
 | `orbit` | `1` | The sky turns as the craft goes round its orbit, in real time, and the other craft shows in the `limb` picture when it is in frame; `0` holds the sky still |
-| `planet` | `1` | A small rocky body sharing SLV-2's orbit, shown in the `limb` picture (a test) |
+| `planet` | `1` | Cinder, the small rocky body that shares SLV-2's orbit, shown in the `limb` picture |
 | `parallax` | `0` | Camera reacts to the pointer |
 | `doppler` | `0.67` | Doppler/redshift asymmetry of the disk: `0` = film look (symmetric), `1` = fully physical |
 | `flare` | `0.9` | Lens flare strength (veiling glow, anamorphic streak, ghosts); `0` disables |
@@ -91,8 +92,8 @@ The camera is the imager of a craft called Kestrel. Three of them fly:
 
 | Craft | Orbit | Tab |
 | --- | --- | --- |
-| SLV-1 | Circular, 9.9 Schwarzschild radii out | `arc` |
-| SLV-2 | Circular, 12 radii out, a little more inclined | `limb` |
+| SLV-1 | Circular, 9.6 Schwarzschild radii out | `arc` |
+| SLV-2 | Circular, 11.8 radii out, a little more inclined | `limb` |
 | SLV-3 | Stretched, swinging between the two | `tour` |
 
 They orbit because nothing could hover at this range: holding still ten radii from
@@ -118,10 +119,10 @@ The card along the bottom left reads everything off the camera and the scene:
 The orbits run on the real clock. The hole is taken to weigh a hundred million suns,
 which makes it about two astronomical units across, and each craft's place on its
 orbit is worked out from the time since deployment (6 December 2026, 03:40 UTC) with
-nothing sped up: one orbit takes about 76 hours for SLV-1 and 101 for SLV-2, and the
-sky turns behind the picture at that rate, about 4 degrees an hour. Everyone who opens
-the page sees the craft in the same places. SLV-1 gains on SLV-2 by about 1.2 degrees
-an hour, so it is in SLV-2's frame for some days and out of it for about a week.
+nothing sped up: one orbit takes about 72 hours for SLV-1 and 99 for SLV-2, and the
+sky turns behind the picture at that rate, 4 to 5 degrees an hour. Everyone who opens
+the page sees the craft in the same places. SLV-1 gains on SLV-2 by about 1.4 degrees
+an hour, lapping it every eleven days: it is in SLV-2's frame for about four of them.
 
 What is simplified: the dust keeps a motion tuned by eye and sped up (dust on the
 craft's own orbit should look nearly still), the tour's swing between the two framings
@@ -153,7 +154,7 @@ rather than the look:
   of each orbit it is under the disk and hidden. Nothing with a visible disc of its
   own could be there: a body that large would be torn apart unless it weighed
   hundreds of suns.
-- **The co-orbiting body (a test).** A rock a few hundred kilometres across on almost
+- **Cinder, the co-orbiting rock.** A body a few hundred kilometres across on almost
   the same orbit as SLV-2, about seventy of its own radii away, so that it shows a
   disc under a degree wide. It is not in orbit round the craft: this close to the
   hole a body only holds on to things within ten to twelve of its radii, and from

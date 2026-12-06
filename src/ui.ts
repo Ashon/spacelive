@@ -40,7 +40,7 @@ export function createControls(
   camera.add(cfg, 'speed', 0, 5, 0.05).name('animation speed');
   camera.add(cfg, 'parallax').name('pointer parallax');
   camera.add(cfg, 'orbit').name('orbit (sky drifts)');
-  camera.add(cfg, 'planet').name('co-orbiting body (test)');
+  camera.add(cfg, 'planet').name('Cinder (co-orbiting rock)');
   camera.add(cfg, 'probe').name('observer card').onChange(soundChanged);
 
   const disk = gui.addFolder('Black hole');

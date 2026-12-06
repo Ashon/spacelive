@@ -97,7 +97,7 @@ export interface Config {
    * by eye so that a few more points show and the turning of the sky can be seen.
    */
   stars: number;
-  /** A small rocky body sharing SLV-2's orbit, shown in the `limb` picture (a test). */
+  /** Cinder, the small rocky body that shares SLV-2's orbit, shown in the `limb` picture. */
   planet: boolean;
   /** Let the sky turn as the craft goes round its orbit. */
   orbit: boolean;

@@ -20,7 +20,11 @@ export const clockRate = (r: number): number => Math.sqrt(Math.max(0, 1 - 1.5 / 
 
 
 
-/** Radii of the two circular orbits, taken from the two framings. */
+/**
+ * Radii of the two circular orbits, 9.56 and 11.80 rs, taken from the two
+ * framings. The camera drifts a few tenths of a radius about each as it holds
+ * the shot, which is why the card's range reads a little differently.
+ */
 export const ARC_RADIUS = Math.hypot(...SHOTS.arc.pos);
 export const LIMB_RADIUS = Math.hypot(...SHOTS.limb.pos);
 
@@ -58,6 +62,9 @@ export const CRAFT_RATE = {
 } as const;
 
 /** Where a craft is on its orbit at `seconds` after deployment, in radians. Nothing is sped up. */
+/** The radius each craft's orbit is reckoned at; the stretched one by its mean. */
+export const CRAFT_RADIUS = { arc: ARC_RADIUS, limb: LIMB_RADIUS, tour: (ARC_RADIUS + LIMB_RADIUS) / 2 } as const;
+
 export const craftPhase = (craft: keyof typeof CRAFT_RATE, seconds: number): number => (CRAFT_RATE[craft] * seconds) % (2 * Math.PI);
 
 const COMPANION_START = (-30 * Math.PI) / 180;
@@ -65,9 +72,9 @@ const COMPANION_START = (-30 * Math.PI) / 180;
 /**
  * Where SLV-1, on the inner orbit, is in the frame of SLV-2 on the outer one,
  * `seconds` after deployment. The inner orbit is the faster, so SLV-1 gains on
- * SLV-2 by about 1.2 degrees an hour: it comes up the dust lane from the far
+ * SLV-2 by about 1.4 degrees an hour: it comes up the dust lane from the far
  * side over three days, passes close by, pulls ahead out of the frame, and is
- * back about twelve and a half days after it was last in the same place.
+ * back about eleven days after it was last in the same place.
  */
 export function companionPosition(seconds: number): Vec3 {
   const az = COMPANION_START + (CRAFT_RATE.arc - CRAFT_RATE.limb) * seconds;
@@ -107,7 +114,7 @@ export function starState(seconds: number, framePhase: number): { pos: Vec3; hea
 }
 
 /**
- * A small rocky body sharing SLV-2's orbit (a test). It is not in orbit round
+ * Cinder: a small rocky body sharing SLV-2's orbit. It is not in orbit round
  * the craft: the hole lets a body hold on to things only within ten to twelve
  * of its own radii, and from there it would fill a third of the frame. It
  * goes round the hole on almost the same orbit instead, which from the craft

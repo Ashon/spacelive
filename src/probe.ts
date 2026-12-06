@@ -1,5 +1,5 @@
 import { stationRange, tourPhase, type CameraState, type ShotMode } from './scene/camera';
-import { clockRate, missionSeconds, orbitPeriod, orbitSpeed, RS_SECONDS } from './scene/orbit';
+import { clockRate, CRAFT_RADIUS, missionSeconds, orbitPeriod, orbitSpeed, RS_SECONDS } from './scene/orbit';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -249,8 +249,10 @@ export class Probe {
     set('lens', (12 / cam.tanFov).toFixed(0), `mm · ${(halfField * 2 * deg).toFixed(0)}°`);
     set('rate', `×${feed.rate.toFixed(3)}`);
     set('lag', clock(mission - craft));
-    set('speed', orbitSpeed(range).toFixed(3), 'c');
-    set('period', ((orbitPeriod(range) * RS_SECONDS) / 3600).toFixed(1), 'h');
+    // Speed and period belong to the orbit; only the range follows the camera's drift.
+    const reckoned = mode === 'tour' ? range : CRAFT_RADIUS[mode];
+    set('speed', orbitSpeed(reckoned).toFixed(3), 'c');
+    set('period', ((orbitPeriod(CRAFT_RADIUS[mode]) * RS_SECONDS) / 3600).toFixed(1), 'h');
     set('phase', ((((orbitPhase * deg) % 360) + 360) % 360).toFixed(3), '°');
 
     // Attitude: world up lands at (mat[1], mat[4]) in the frame, and the view's pitch is its forward y.

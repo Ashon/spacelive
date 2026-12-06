@@ -38,6 +38,7 @@
         --hud-accent: #d9b48a;   /* replaced at start-up by a softened theme accent */
         --hud-glass: rgba(9, 10, 12, 0.34);
         --hud-radius: 6px;
+        --hud-edge: 8px;   /* how far the panels stand from the screen's edges */
         --hud-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
         --hud-display: "Space Grotesk", "Avenir Next", "Helvetica Neue", "Segoe UI", sans-serif;
       }
@@ -51,7 +52,7 @@
 
       /* Instrument panel: one sheet of glass, hairline rules, small tracked labels. */
       #dock {
-        position: fixed; right: 14px; bottom: 44px; z-index: 2; width: 272px; box-sizing: border-box; pointer-events: none;
+        position: fixed; right: var(--hud-edge); bottom: calc(var(--hud-edge) + 30px); z-index: 2; width: 272px; box-sizing: border-box; pointer-events: none;
         padding: 12px 14px 13px; border-radius: var(--hud-radius);
         background: var(--hud-glass); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
         color: var(--hud-fg); font: 10px/1.2 var(--hud-mono); font-variant-numeric: tabular-nums;
@@ -71,7 +72,7 @@
 
       /* Title bar: mark, wordmark, then a tab per camera framing. */
       #brand {
-        position: fixed; left: 14px; top: 14px; z-index: 2; display: flex; align-items: center; box-sizing: border-box; height: 34px; padding: 0 6px 0 14px;
+        position: fixed; left: var(--hud-edge); top: var(--hud-edge); z-index: 2; display: flex; align-items: center; box-sizing: border-box; height: 34px; padding: 0 6px 0 14px;
         border-radius: var(--hud-radius); background: var(--hud-glass);
         -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
         color: var(--hud-fg); user-select: none; -webkit-user-select: none;
@@ -96,7 +97,7 @@
 
       /* Key for the instrument maps, under the title bar. */
       #scale {
-        position: fixed; left: 14px; top: 56px; z-index: 2; width: 244px; padding: 10px 14px 11px; pointer-events: none;
+        position: fixed; left: var(--hud-edge); top: calc(var(--hud-edge) + 42px); z-index: 2; width: 244px; padding: 10px 14px 11px; pointer-events: none;
         border-radius: var(--hud-radius); background: var(--hud-glass);
         -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
         color: var(--hud-fg); font: 10px/1.2 var(--hud-mono);
@@ -111,7 +112,7 @@
 
       /* Copyright line, bottom right; the stats panel, when shown, sits just above it. */
       #credit {
-        position: fixed; right: 14px; bottom: 14px; z-index: 2; padding: 7px 11px; white-space: nowrap; border-radius: var(--hud-radius);
+        position: fixed; right: var(--hud-edge); bottom: var(--hud-edge); z-index: 2; padding: 7px 11px; white-space: nowrap; border-radius: var(--hud-radius);
         background: var(--hud-glass); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
         font: 7.5px/1 var(--hud-mono); letter-spacing: 0.17em; text-transform: uppercase; color: var(--hud-dim);
       }
@@ -122,7 +123,7 @@
       /* Observer card: the craft, its orbit, and what it senses. It lies low along
          the bottom left, over the gas deck, so the hole and its ring stay clear. */
       #probe {
-        position: fixed; left: 14px; bottom: 14px; z-index: 2; width: 516px; max-width: calc(100vw - 56px); padding: 11px 14px 12px; pointer-events: none;
+        position: fixed; left: var(--hud-edge); bottom: var(--hud-edge); z-index: 2; width: 516px; max-width: calc(100vw - 2 * var(--hud-edge)); padding: 11px 14px 12px; pointer-events: none;
         border-radius: var(--hud-radius); background: var(--hud-glass);
         -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
         color: var(--hud-fg); font: 10px/1.2 var(--hud-mono); font-variant-numeric: tabular-nums;
@@ -226,8 +227,9 @@
       #dossier .payload td.label { width: 150px; padding-right: 0; line-height: 2.6; text-align: right; }
       @media (max-width: 720px) {
         /* Small screens: the card spans the width above the copyright line, one column, scrolling inside itself when open. */
-        #probe { left: 10px; right: 10px; bottom: 40px; width: auto; max-width: none; }
-        #probe.folded { right: auto; max-width: calc(100vw - 20px); }
+        :root { --hud-edge: 6px; }
+        #probe { right: var(--hud-edge); bottom: calc(var(--hud-edge) + 28px); width: auto; max-width: none; }
+        #probe.folded { right: auto; max-width: calc(100vw - 2 * var(--hud-edge)); }
         #probe .columns { grid-template-columns: minmax(0, 1fr); gap: 10px 0; max-height: 52dvh; overflow-y: auto; pointer-events: auto; scrollbar-width: thin; scrollbar-color: var(--hud-line) transparent; }
         #probe .figures { grid-template-columns: 150px 82px; justify-content: start; gap: 20px; }
         #probe .instruments { max-width: 300px; }

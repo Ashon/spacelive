@@ -32,7 +32,7 @@ export function createControls(
   panelToggled: (visible: boolean) => void,
 ): GUI {
   const gui = new GUI({ title: 'Controls' });
-  Object.assign(gui.domElement.style, { right: '12px', left: 'auto', top: '12px' });
+  Object.assign(gui.domElement.style, { right: 'var(--hud-edge)', left: 'auto', top: 'var(--hud-edge)' });
 
   const camera = gui.addFolder('Camera');
   camera.add(cfg, 'shot', ['arc', 'limb', 'wide', 'edge']).name('shot');

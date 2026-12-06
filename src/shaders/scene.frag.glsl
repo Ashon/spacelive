@@ -1,5 +1,5 @@
-// Main HDR scene: a lensed black hole with its accretion disk and a small
-// moon, over procedural stars and the baked nebula cubemap.
+// Main HDR scene: a lensed black hole with its accretion disk and a star in
+// orbit round it, over procedural stars and the baked nebula cubemap.
 // World units: Schwarzschild radius = 1, black hole at the origin, disk in the y = 0 plane.
 #include "lib/common.glsl"
 
@@ -12,9 +12,11 @@ uniform float uPixAngle;  // radians per pixel
 uniform samplerCube uEnv;
 uniform sampler3D uNoise;   // tileable gradient noise, see noiseTexture.ts
 uniform float uEnvTexel;  // radians per cubemap texel
-uniform vec3 uMoonPos;
-uniform float uMoonR;
+uniform vec3 uStarPos;    // the orbiting star, in this frame
+uniform vec3 uStarColor;  // how it shows to this instrument
+uniform float uStarReach; // rays passing further off than this cannot touch it
 uniform int uView;         // which instrument's picture: 0 imager, 1 line-shift map, 2 thermal, 3 X-ray
+uniform vec4 uRock;        // the co-orbiting body: direction from the camera, and its angular radius (0 = none)
 uniform vec3 uCraftDir;    // direction to the other craft, from the camera
 uniform vec3 uCraftColor;  // how it shows to this instrument; black when it does not
 uniform vec2 uSkyTurn;    // cos, sin of how far the craft has gone round its orbit
@@ -199,6 +201,16 @@ float diskClumps(float r, float ang, float y, float foot) {
   return s;
 }
 
+// The thermal imager's colours for a temperature, 1500 K to 6500 K.
+vec3 heatMap(float kelvin) {
+  float t = saturate((kelvin - 1500.0) / 5000.0);
+  vec3 c = t < 0.35 ? mix(vec3(0.05, 0.0, 0.25), vec3(0.60, 0.05, 0.50), t / 0.35)
+         : t < 0.65 ? mix(vec3(0.60, 0.05, 0.50), vec3(0.95, 0.45, 0.10), (t - 0.35) / 0.30)
+         : t < 0.90 ? mix(vec3(0.95, 0.45, 0.10), vec3(1.0, 0.90, 0.40), (t - 0.65) / 0.25)
+                    : mix(vec3(1.0, 0.90, 0.40), vec3(1.0), (t - 0.90) / 0.10);
+  return c * (0.45 + 0.55 * t);
+}
+
 // Emission (rgb, per unit length) and extinction (a) of the disk at c.
 // `vert` is the vertical profile already averaged over the sample's span.
 // `vz` is the sample's height above the local midplane, in units of H.
@@ -263,12 +275,7 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
       // At these wavelengths brightness rises only in proportion to
       // temperature, so the cool outer dust is nearly as bright as the core.
       float kelvin = 6000.0 * pow(DISK_IN / r, 0.75) * shift;
-      float t = saturate((kelvin - 1500.0) / 5000.0);
-      map = t < 0.35 ? mix(vec3(0.05, 0.0, 0.25), vec3(0.60, 0.05, 0.50), t / 0.35)
-          : t < 0.65 ? mix(vec3(0.60, 0.05, 0.50), vec3(0.95, 0.45, 0.10), (t - 0.35) / 0.30)
-          : t < 0.90 ? mix(vec3(0.95, 0.45, 0.10), vec3(1.0, 0.90, 0.40), (t - 0.65) / 0.25)
-                     : mix(vec3(1.0, 0.90, 0.40), vec3(1.0), (t - 0.90) / 0.10);
-      map *= 0.45 + 0.55 * t;
+      map = heatMap(kelvin);
     }
     if (uView == 3) {
       // X-ray monitor. The disk of a hole this size is far too cool to shine in
@@ -324,18 +331,6 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
   return vec4((em + scat) * dens, dens * 6.5);
 }
 
-// Small moon caught in the light of the disk; traced inside the geodesic loop
-// so lensing and ordering against the disk stay correct from every shot.
-vec3 shadeMoon(vec3 pos, vec3 v) {
-  vec3 n = normalize(pos - uMoonPos);
-  vec3 L = normalize(-pos);
-  float ndl = dot(n, L);
-  float rim = pow(1.0 - saturate(dot(n, -normalize(v))), 4.0);
-  vec3 light = CORE_LIGHT * (60.0 / dot(pos, pos));
-  float tex = 0.75 + 0.5 * fbm(n * 5.0 + 3.0, 3);
-  return vec3(0.075, 0.07, 0.066) * tex * light * (saturate(ndl) + 0.25 * rim * smoothstep(-0.4, 0.3, ndl)) + CORE_LIGHT * 0.012 * rim;
-}
-
 // Integrates a photon path through the Schwarzschild field.
 // Accumulates the disk into col/T and returns the escape direction.
 // `shadow` returns how much of the pixel looks straight into the hole.
@@ -353,6 +348,7 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
   float rimGlow = 0.0;
   float order = 0.0;   // times the ray has crossed the disk plane
   float travel = 0.0;   // path length from the camera
+  float starSeen = 0.0; // the orbiting star's light along this ray: core plus skirt
 
   for (int i = 0; i < BH_STEPS; i++) {
     float r2 = dot(p, p);
@@ -360,7 +356,7 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
     float r = sqrt(r2);
 
     // A ray heading outwards that can no longer meet the disk, its haze or the
-    // moon has nothing left to do but bend a little more. That last bend has a
+    // star has nothing left to do but bend a little more. That last bend has a
     // closed form in the weak field (tan(theta/2) / r, theta being the angle
     // between the ray and the radial direction), so the march stops here
     // instead of stepping all the way out. Most sky pixels leave on their
@@ -370,10 +366,10 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
       float rxz2 = dot(p.xz, p.xz);
       bool clearOfDisk = rxz2 > DISK_OUT * DISK_OUT * 1.05 ||
                          (p.y * v.y >= 0.0 && abs(p.y) > 3.0 * (0.12 + 0.14 * sqrt(rxz2)));
-      vec3 toMoon = uMoonPos - p;
-      float along = dot(toMoon, v) / length(v);
-      bool clearOfMoon = along < 0.0 || dot(toMoon, toMoon) - along * along > uMoonR * uMoonR * 4.0;
-      if (clearOfDisk && clearOfMoon) {
+      vec3 toStar = uStarPos - p;
+      float along = dot(toStar, v) / length(v);
+      bool clearOfStar = along < 0.0 || dot(toStar, toStar) - along * along > uStarReach * uStarReach;
+      if (clearOfDisk && clearOfStar) {
         vec3 ph = p / r;
         vec3 vn = normalize(v);
         float c = dot(ph, vn);
@@ -404,19 +400,22 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
       rimGlow += exp(-shell * shell) * dt * T;
     }
 
-    // Moon: clip this step where it enters the sphere.
-    bool moon = false;
-    vec3 mo = p - uMoonPos;
+    // The star is far too small to resolve: about 0.4 of a pixel across. It
+    // is drawn as the lens would spread it: a tight core well under two pixels
+    // wide, and a faint skirt round it. The closest this ray comes to it is
+    // tracked over all its steps and added once at the end, so the joints
+    // between steps cannot count it twice or miss it, which would dent its
+    // outline. Because it is found along the bent ray, it is lensed like
+    // everything else, and shows a second image when it goes behind the hole.
     vec3 sd = pn - p;
-    float sl = length(sd);
-    float mb = dot(mo, sd) / sl;
-    float mh = mb * mb - (dot(mo, mo) - uMoonR * uMoonR);
-    if (mh > 0.0) {
-      float mt = -mb - sqrt(mh);
-      if (mt > 0.0 && mt < sl) {
-        pn = p + sd * (mt / sl);
-        moon = true;
-      }
+    vec3 so = uStarPos - p;
+    if (dot(so, so) < (uStarReach + length(sd)) * (uStarReach + length(sd))) {
+      float sl2 = dot(sd, sd);
+      float sk = clamp(dot(so, sd) / sl2, 0.0, 1.0);
+      vec3 miss = so - sd * sk;
+      float wide = uPixAngle * (travel + sk * sqrt(sl2)) * 0.8;
+      float q = dot(miss, miss) / (wide * wide);
+      starSeen = max(starSeen, T * (exp(-0.5 * q) + 0.012 / (1.0 + 0.12 * q)));
     }
 
     if (p.y * pn.y < 0.0) order += 1.0;
@@ -524,17 +523,12 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
     }
 
     travel += length(pn - p);
-    if (moon) {
-      col += T * shadeMoon(pn, v);
-      T = 0.0;
-      escaped = true;
-      break;
-    }
     p = pn;
   }
 
   // Hot gas between the camera and the hole glows in front of the shadow
   // whether or not the ray goes on to fall in, so it is not masked out.
+  col += uStarColor * starSeen;
   if (uView == 0) col += CORE_LIGHT * vec3(1.0, 0.62, 0.36) * haze * 0.55;
   // Artistic licence: a faint cold shell at the photon sphere. Rays grazing it
   // travel furthest through it, so it gathers into a thin rim around the shadow.
@@ -553,6 +547,29 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
   shadow = captured ? T : 0.0;
   if (captured) T = 0.0;
   dir = normalize(v);
+}
+
+// A small rocky body that shares the craft's orbit, a few tens of thousands of
+// kilometres off: close enough to show a disc, and so near in the scene's
+// units that it is drawn in the camera's own flat space, in front of
+// everything, with no lensing. It gets about seven hundred times the light a
+// planet gets from the sun, mostly from the inner disk and partly from the
+// whole disk underneath, so its lit side runs near 2000 K and glows as well as
+// reflects, and its night side is a dull red with brighter cracks.
+vec3 shadeRock(vec3 n) {
+  vec3 toCore = normalize(-uCamPos);
+  float day = saturate(dot(n, toCore));
+  float under = saturate(0.5 - 0.5 * n.y);
+  float rough = fbm(n * 4.0 + 11.0, 4);
+  float kelvin = mix(1250.0, 2000.0, sqrt(day)) + 120.0 * under;
+  if (uView == 1) return vec3(0.40, 0.39, 0.38) * (0.12 + 0.88 * day);   // reflected light, no shift of its own
+  if (uView == 2) return heatMap(kelvin);
+  if (uView == 3) return vec3(0.0);                                       // a silhouette: it stops X-rays and makes none
+  vec3 rock = vec3(0.105, 0.095, 0.088) * (0.75 + 0.5 * rough);
+  vec3 lit = rock * (CORE_LIGHT * 2.3 * day + CORE_LIGHT * vec3(1.0, 0.62, 0.36) * 0.5 * under * under);
+  float cracks = smoothstep(0.62, 0.95, 1.0 - abs(fbm(n * 9.0 + 3.0, 3)) * 2.2);
+  vec3 glow = vec3(1.0, 0.27, 0.05) * (0.0035 + 0.02 * cracks + 0.055 * day * day);
+  return lit + glow;
 }
 
 // ---------------------------------------------------------------- main
@@ -589,6 +606,20 @@ void main() {
   if (uCraftColor.r + uCraftColor.g + uCraftColor.b > 0.0) {
     float off = acos(clamp(dot(rd, uCraftDir), -1.0, 1.0)) / uPixAngle;
     col += uCraftColor * exp(-1.4 * off * off);
+  }
+
+  // The co-orbiting body, over everything else, with its edge softened across one pixel.
+  if (uRock.w > 0.0) {
+    float cover = saturate((uRock.w - acos(clamp(dot(rd, uRock.xyz), -1.0, 1.0))) / uPixAngle + 0.5);
+    if (cover > 0.0) {
+      // Sphere of radius 1 at the distance that gives it this angular radius.
+      vec3 centre = uRock.xyz / sin(uRock.w);
+      float b = dot(rd, centre);
+      float t = b - sqrt(max(b * b - (dot(centre, centre) - 1.0), 0.0));
+      col = mix(col, shadeRock(normalize(t * rd - centre)), cover);
+      shadow *= 1.0 - cover;
+      nearDust *= 1.0 - cover;
+    }
   }
 
   // Alpha feeds the lens pass: positive = near-dust coverage (depth of

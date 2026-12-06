@@ -2,9 +2,8 @@ import { PRESETS, THEMES, resolveQuality, type Config, type QualityName, type Qu
 import { Program } from '../gl/program';
 import { createTarget, destroyTarget, pickFormats, type HdrFormats, type Target } from '../gl/target';
 import { computeCamera, type CameraState } from '../scene/camera';
-import { companionPosition, craftPhase, missionSeconds, orbitSpeed } from '../scene/orbit';
+import { companionPosition, craftPhase, missionSeconds, orbitSpeed, rockView, starState } from '../scene/orbit';
 import { VIEWS } from '../config';
-import { MOON } from '../scene/layout';
 import { DynRes } from './dynres';
 import { NebulaBaker } from './nebula';
 import { createNoiseTexture, NOISE_PERIOD } from './noiseTexture';
@@ -30,6 +29,27 @@ export interface Stats {
   gpuMs: number | null;
   bakeProgress: number;
   hdrOutput: boolean;
+}
+
+/** The line-shift map's colours, as in the scene shader: grey at no shift, blue towards, red away. */
+function linePalette(shift: number): [number, number, number] {
+  const s = Math.max(-1, Math.min(1, (shift - 1) / 0.3));
+  const to = s < 0 ? [0.9, 0.14, 0.07] : [0.08, 0.33, 1.0];
+  const k = Math.abs(s);
+  return [0.4 + (to[0] - 0.4) * k, 0.39 + (to[1] - 0.39) * k, 0.38 + (to[2] - 0.38) * k];
+}
+
+/** The thermal map's colours, as in the scene shader, for a temperature in kelvin. */
+function heatPalette(kelvin: number): [number, number, number] {
+  const t = Math.max(0, Math.min(1, (kelvin - 1500) / 5000));
+  const stops: [number, number[]][] = [[0, [0.05, 0, 0.25]], [0.35, [0.6, 0.05, 0.5]], [0.65, [0.95, 0.45, 0.1]], [0.9, [1, 0.9, 0.4]], [1, [1, 1, 1]]];
+  let i = 0;
+  while (i < stops.length - 2 && t > stops[i + 1][0]) i++;
+  const [t0, a] = stops[i];
+  const [t1, b] = stops[i + 1];
+  const k = (t - t0) / (t1 - t0);
+  const gain = 0.45 + 0.55 * t;
+  return [0, 1, 2].map((j) => (a[j] + (b[j] - a[j]) * k) * gain) as [number, number, number];
 }
 
 const FADE_IN_SECONDS = 3.5;
@@ -144,8 +164,7 @@ export class Renderer {
 
     this.scene
       .use()
-      .f3('uMoonPos', MOON.pos)
-      .f1('uMoonR', MOON.radius)
+      .f1('uStarReach', 0.35)
       .f1('uEnvTexel', Math.PI / 2 / this.baker.size);
 
     this.dynres = new DynRes(this.budgetMs());
@@ -327,11 +346,37 @@ export class Renderer {
     const j = JITTER[this.frame % JITTER.length];
     const jitter = [j[0] * temporal, j[1] * temporal];
     const phase = still ? this.cfg.phase : LATTICE_PHASE[this.frame % LATTICE_PHASE.length] * temporal;
-    const cam = (this.camera = computeCamera(time, pointerX, pointerY, this.canvas.width / this.canvas.height, this.cfg.shot, this.cfg.look, this.cfg.zoom));
+    const star = starState(mission, this.orbitPhase);
+    const cam = (this.camera = computeCamera(time, pointerX, pointerY, this.canvas.width / this.canvas.height, this.cfg.shot, this.cfg.look, this.cfg.zoom, star.pos));
 
     // The instrument maps are measurements, not photographs: no lens effects on them.
     const view = VIEWS.indexOf(this.cfg.view);
     const mapView = view > 0;
+
+    // The orbiting star. Its light is shifted by its own motion and by the
+    // hole's gravity, the same way the disk's is: brighter and bluer coming
+    // towards the camera, dimmer and redder going away.
+    const toCam = [cam.pos[0] - star.pos[0], cam.pos[1] - star.pos[1], cam.pos[2] - star.pos[2]];
+    const toCamLen = Math.hypot(toCam[0], toCam[1], toCam[2]);
+    const closing = (star.heading[0] * toCam[0] + star.heading[1] * toCam[1] + star.heading[2] * toCam[2]) / toCamLen;
+    const starShift = (Math.sqrt(1 - star.speed * star.speed) / (1 - star.speed * closing)) * Math.sqrt(1 - 1 / Math.hypot(...star.pos));
+    let starColor: [number, number, number] = [0, 0, 0];
+    if (view === 0) {
+      // A sun-like star here outshines the dust deck about a hundredfold in its
+      // one pixel. The picture carries only a few times white: any more and the
+      // clipped core spreads into a flat disc that the upscale and the lens
+      // passes then dent. The faint skirt round the core carries the rest.
+      const power = Math.min(6, 4 * Math.pow(starShift, 4));
+      const warm = Math.max(0, Math.min(1, (starShift - 0.6) / 0.7)); // 0 reddened, 1 blued
+      starColor = [power, power * (0.74 + 0.16 * warm), power * (0.5 + 0.5 * warm)];
+    } else if (view === 1) {
+      starColor = linePalette(starShift).map((c) => c * 1.6) as [number, number, number];
+    } else if (view === 2) {
+      starColor = heatPalette(5800 * starShift).map((c) => c * 1.6) as [number, number, number];
+    }
+    // The X-ray monitor sees nothing: a star's own X-rays are a millionth of its light.
+
+    const rock = rockView(mission);
 
     // SLV-2 (limb) can see SLV-1 go by on the inner orbit.
     let craftDir: [number, number, number] = [0, 0, 1];
@@ -364,10 +409,7 @@ export class Renderer {
         const [ax, az] = tangent(p);
         const [bx, bz] = tangent(cam.pos);
         const parting = (ax - bx) * craftDir[0] + (az - bz) * craftDir[2];
-        const s = Math.max(-1, Math.min(1, -parting / 0.3));
-        const to = s < 0 ? [0.9, 0.14, 0.07] : [0.08, 0.33, 1.0];
-        const k = Math.abs(s);
-        craftColor = [0.4 + (to[0] - 0.4) * k, 0.39 + (to[1] - 0.39) * k, 0.38 + (to[2] - 0.38) * k].map((c) => c * glint * 1.6) as [number, number, number];
+        craftColor = linePalette(1 - parting).map((c) => c * glint * 1.6) as [number, number, number];
       } else if (view === 2) {
         // The thermal map: the sheet sits at a few hundred kelvin, colder than
         // anything else in the frame, so it is a faint point at the cold end.
@@ -394,8 +436,11 @@ export class Renderer {
       .m3('uCam', cam.mat)
       .f1('uTanFov', cam.tanFov)
       .i1('uView', view)
+      .f4('uRock', [rock.dir[0], rock.dir[1], rock.dir[2], this.cfg.shot === 'limb' && this.cfg.planet ? rock.radius : 0])
       .f3('uCraftDir', craftDir)
       .f3('uCraftColor', craftColor)
+      .f3('uStarPos', star.pos)
+      .f3('uStarColor', starColor)
       .f2('uSkyTurn', Math.cos(this.orbitPhase), Math.sin(this.orbitPhase))
       .f1('uNebula', this.cfg.nebula)
       .f1('uStars', this.cfg.stars)

@@ -55,6 +55,11 @@ vec4 sampleCubic(sampler2D tex, vec2 uv, vec2 texel) {
           g1.y * (g0.x * texture(tex, vec2(h0.x, h1.y)) + g1.x * texture(tex, vec2(h1.x, h1.y)))) / 36.0;
 }
 
+// The scene at a point, magnified the same way wherever it is read.
+vec4 sceneAt(vec2 uv) {
+  return uSharpen > 0.0 ? sampleCubic(uScene, uv, uSceneTexel) : texture(uScene, uv);
+}
+
 // Perceptual-ish luma for edge detection: compresses HDR so a white-hot
 // highlight next to a bright one still counts as a small step.
 float aaLuma(vec3 c) {
@@ -72,7 +77,7 @@ void main() {
   // supersample; this finds the local edge direction and blends along it.
   // When the scene is rendered below display resolution, magnify it with a
   // cubic filter. Bilinear magnification turns each star into a small cross.
-  vec4 midA = uSharpen > 0.0 ? sampleCubic(uScene, vUv, uSceneTexel) : texture(uScene, vUv);
+  vec4 midA = sceneAt(vUv);
   vec3 mid = midA.rgb;
   vec2 px = uSceneTexel;
   vec3 cNW = texture(uScene, vUv + px * vec2(-0.5, 0.5)).rgb;
@@ -122,8 +127,11 @@ void main() {
   // ways away from the centre. Two taps per channel spread the fringe into a
   // short smear, as a real lens does, instead of a single displaced copy.
   vec2 ca = c * r2 * 0.0042 * uChroma;
-  col.r += 0.5 * (texture(uScene, vUv + ca).r + texture(uScene, vUv + ca * 0.5).r) - mid.r;
-  col.b += 0.5 * (texture(uScene, vUv - ca).b + texture(uScene, vUv - ca * 0.5).b) - mid.b;
+  // The shifted taps go through the same filter as the unshifted picture.
+  // Mixing a cubic green with bilinear red and blue left a green rim round
+  // anything bright and small when the scene is rendered below display size.
+  col.r += 0.5 * (sceneAt(vUv + ca).r + sceneAt(vUv + ca * 0.5).r) - mid.r;
+  col.b += 0.5 * (sceneAt(vUv - ca).b + sceneAt(vUv - ca * 0.5).b) - mid.b;
   col = max(col, 0.0);
 
   // Depth of field, foreground only. The hole and disk sit at optical infinity

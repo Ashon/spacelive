@@ -1,4 +1,4 @@
-import { add, FOV_Y, lookAt, MOON, SHOTS, type Shot, type ShotName, type Vec3 } from './layout';
+import { add, FOV_Y, lookAt, SHOTS, type Shot, type ShotName, type Vec3 } from './layout';
 
 export interface CameraState {
   pos: Vec3;
@@ -9,7 +9,7 @@ export interface CameraState {
 }
 
 export type ShotMode = 'tour' | ShotName;
-export type Look = '' | 'hole' | 'moon';
+export type Look = '' | 'hole' | 'star';
 
 const mat = new Float32Array(9);
 
@@ -84,6 +84,7 @@ export function computeCamera(
   mode: ShotMode = 'tour',
   look: Look = '',
   zoom = 1,
+  star?: Vec3,
 ): CameraState {
   const shot = currentShot(t, mode);
   const sway = shot.sway;
@@ -97,7 +98,7 @@ export function computeCamera(
     (Math.sin(t * 0.009) * 0.6 + pointerY * 1.0) * sway,
     0,
   ]);
-  if (look === 'moon') target = MOON.pos;
+  if (look === 'star' && star) target = star;
   else if (look === 'hole') target = [0, 0, 0];
   const b = lookAt(pos, target, Math.sin(t * 0.007) * 0.02 * Math.min(1, sway * 3) + shot.roll);
   mat.set([...b.right, ...b.up, ...b.forward]);

@@ -73,3 +73,53 @@ export function companionPosition(seconds: number): Vec3 {
   const az = COMPANION_START + (CRAFT_RATE.arc - CRAFT_RATE.limb) * seconds;
   return [ARC_RADIUS * Math.cos(az), 0.45, ARC_RADIUS * Math.sin(az)];
 }
+
+// A star in orbit round the hole, closer in than the craft. A star like the
+// sun survives here (the hole would only pull one apart inside about 1.1 rs),
+// but at this hole's size it is 0.4 of a pixel across: a point, and by far
+// the brightest thing in the sky, since it shines by itself.
+const STAR_RADIUS = 6.78;
+const STAR_TILT = Math.asin(2 / STAR_RADIUS); // its orbit is tilted about 17 degrees to the disk
+const STAR_NODE = (-76.6 * Math.PI) / 180;
+const STAR_START = Math.PI / 2;
+/** Radians per far-away second: one orbit in about 43 hours, at 0.29 c. */
+const STAR_RATE = orbitRate(STAR_RADIUS) / RS_SECONDS;
+
+/**
+ * Where the star is and which way it is going, `seconds` after deployment,
+ * in the frame of a craft that has itself gone `framePhase` round the hole.
+ */
+export function starState(seconds: number, framePhase: number): { pos: Vec3; heading: Vec3; speed: number } {
+  const t = STAR_START + STAR_RATE * seconds;
+  const e1: Vec3 = [Math.cos(STAR_NODE), 0, Math.sin(STAR_NODE)];
+  const e2: Vec3 = [-Math.sin(STAR_NODE) * Math.cos(STAR_TILT), Math.sin(STAR_TILT), Math.cos(STAR_NODE) * Math.cos(STAR_TILT)];
+  const at = (a: number, b: number): Vec3 => [a * e1[0] + b * e2[0], a * e1[1] + b * e2[1], a * e1[2] + b * e2[2]];
+  // Turn from the fixed sky's frame into the craft's: the inverse of the turn the sky lookup makes.
+  const c = Math.cos(framePhase);
+  const s = Math.sin(framePhase);
+  const turn = (v: Vec3): Vec3 => [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c];
+  const p = at(Math.cos(t), Math.sin(t));
+  return {
+    pos: turn([p[0] * STAR_RADIUS, p[1] * STAR_RADIUS, p[2] * STAR_RADIUS]),
+    heading: turn(at(-Math.sin(t), Math.cos(t))),
+    speed: orbitSpeed(STAR_RADIUS),
+  };
+}
+
+/**
+ * A small rocky body sharing SLV-2's orbit (a test). It is not in orbit round
+ * the craft: the hole lets a body hold on to things only within ten to twelve
+ * of its own radii, and from there it would fill a third of the frame. It
+ * goes round the hole on almost the same orbit instead, which from the craft
+ * looks like a slow loop round it once per orbit, the craft staying outside
+ * the body's reach (a quasi-satellite orbit). At about seventy radii off it
+ * shows a disc under a degree across.
+ */
+export function rockView(seconds: number): { dir: Vec3; radius: number } {
+  const a = CRAFT_RATE.limb * seconds;
+  // The loop is twice as long along the orbit as across it.
+  const az = (11 + 3 * Math.sin(a)) * (Math.PI / 180);
+  const el = (8.5 + 1.2 * Math.cos(a)) * (Math.PI / 180);
+  const dir: Vec3 = [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)];
+  return { dir, radius: 0.014 / (1 + 0.15 * Math.cos(a)) };
+}

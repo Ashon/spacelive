@@ -5,7 +5,7 @@ import { DEFAULTS, THEMES, type Config } from './config';
 const PARAM: Partial<Record<keyof Config, string>> = {
   quality: 'quality', theme: 'theme', seed: 'seed', shot: 'shot', fps: 'fps', exposure: 'exposure',
   speed: 'speed', doppler: 'doppler', flare: 'flare', horizonGlow: 'glow', shadowHold: 'shadow',
-  sound: 'sound', scopes: 'scopes', volume: 'volume', dof: 'dof', grain: 'grain', chroma: 'chroma', dustDetail: 'dust', hdr: 'hdr', hdrPeak: 'hdrpeak', parallax: 'parallax', orbit: 'orbit', nebula: 'nebula', stars: 'stars', view: 'view', debug: 'debug', probe: 'probe', uiFade: 'fade',
+  sound: 'sound', scopes: 'scopes', volume: 'volume', dof: 'dof', grain: 'grain', chroma: 'chroma', dustDetail: 'dust', hdr: 'hdr', hdrPeak: 'hdrpeak', parallax: 'parallax', orbit: 'orbit', planet: 'planet', nebula: 'nebula', stars: 'stars', view: 'view', debug: 'debug', probe: 'probe', uiFade: 'fade',
 };
 
 /** Builds a shareable URL holding every setting that differs from its default. */
@@ -40,6 +40,7 @@ export function createControls(
   camera.add(cfg, 'speed', 0, 5, 0.05).name('animation speed');
   camera.add(cfg, 'parallax').name('pointer parallax');
   camera.add(cfg, 'orbit').name('orbit (sky drifts)');
+  camera.add(cfg, 'planet').name('co-orbiting body (test)');
   camera.add(cfg, 'probe').name('observer card').onChange(soundChanged);
 
   const disk = gui.addFolder('Black hole');

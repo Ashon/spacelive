@@ -97,6 +97,8 @@ export interface Config {
    * by eye so that a few more points show and the turning of the sky can be seen.
    */
   stars: number;
+  /** A small rocky body sharing SLV-2's orbit, shown in the `limb` picture (a test). */
+  planet: boolean;
   /** Let the sky turn as the craft goes round its orbit. */
   orbit: boolean;
   /** Added to where the craft is on its orbit, in degrees; with `still` it is the whole position. */
@@ -145,7 +147,7 @@ export interface Config {
   /** Show the observer craft's card (bottom left). */
   probe: boolean;
   /** Dev capture aids: aim the camera at a subject and narrow the field of view. */
-  look: '' | 'hole' | 'moon';
+  look: '' | 'hole' | 'star';
   zoom: number;
   /** Dev: do not run by itself; a recorder steps one 60 fps frame at a time (`__spaceliveStep`). */
   capture: boolean;
@@ -161,11 +163,12 @@ export const DEFAULTS: Config = {
   seed: 0,
   fps: 70,
   exposure: 3.67,
-  speed: 0.15,
+  speed: 0.05,
   scale: 0,
   parallax: false,
   nebula: 0,
   stars: 0.03,
+  planet: true,
   orbit: true,
   orbitStart: 0,
   doppler: 0.67,
@@ -222,6 +225,7 @@ export function loadConfig(search = location.search): Config {
     parallax: flag('parallax', DEFAULTS.parallax),
     nebula: Math.max(0, Number(q.get('nebula') ?? DEFAULTS.nebula) || 0),
     stars: Math.max(0, Number(q.get('stars') ?? DEFAULTS.stars) || 0),
+    planet: flag('planet', DEFAULTS.planet),
     orbit: flag('orbit', DEFAULTS.orbit),
     view: (VIEWS.includes(q.get('view') as ViewName) ? q.get('view') : DEFAULTS.view) as ViewName,
     orbitStart: Number(q.get('phase') ?? DEFAULTS.orbitStart) || 0,
@@ -246,7 +250,7 @@ export function loadConfig(search = location.search): Config {
     still: flag('still', DEFAULTS.still),
     syncBake: flag('syncbake', DEFAULTS.syncBake),
     shot: (['tour', 'arc', 'limb'].includes(q.get('shot') ?? '') ? q.get('shot') : DEFAULTS.shot) as Config['shot'],
-    look: (['hole', 'moon'].includes(q.get('look') ?? '') ? q.get('look') : '') as Config['look'],
+    look: (['hole', 'star'].includes(q.get('look') ?? '') ? q.get('look') : '') as Config['look'],
     zoom: num(q.get('zoom'), DEFAULTS.zoom, 0.2, 40),
     capture: flag('capture', DEFAULTS.capture),
     presetOverrides: Object.fromEntries(

@@ -14,8 +14,8 @@ Live: https://deepspacelive.github.io/
   accretion disk and the sky behind it are gravitationally lensed. The disk is a
   volumetric slab: hot inner gas that glows, and outer dust that is lit by that core,
   with billowing clumps that catch the light and shadow each other. Doppler beaming,
-  gravitational redshift, spiral density waves, and a small moon traced through the
-  same bent rays.
+  gravitational redshift, spiral density waves, and a star in orbit round the hole,
+  found along the same bent rays so that it is lensed like everything else.
 - **Volumetric nebula** — ray-marched with self-shadowed in-scattering and dust absorption.
 - **Film post chain** — HDR, multi-scale bloom, anamorphic streak, chromatic
   aberration, vignette, ACES tonemap, grain.
@@ -55,11 +55,12 @@ Set through the host's property panel or the query string, e.g. `index.html?qual
 | `stars` | `0.03` | How much of the stars' light shows; `1` is a long-exposure sky. The default leaves a few faint points |
 | `fps` | `70` | Frame cap; `0` follows the display |
 | `exposure` | `3.67` | Overall brightness |
-| `speed` | `0.15` | Animation speed multiplier |
+| `speed` | `0.05` | Animation speed multiplier (the dust's drift and the tour); the orbits run on the real clock regardless |
 | `scale` | `0` | Fixed scene render scale (0–1]; `0` = dynamic resolution |
 | `shot` | `limb` | Whose picture is shown: `arc` / `limb` are the two craft on circular orbits; `tour` is the third, which swings between them |
 | `view` | `wfi` | Which instrument: `wfi` photograph, `spm` line-shift map, `tir` temperature map, `xrm` X-ray map |
 | `orbit` | `1` | The sky turns as the craft goes round its orbit, in real time, and the other craft shows in the `limb` picture when it is in frame; `0` holds the sky still |
+| `planet` | `1` | A small rocky body sharing SLV-2's orbit, shown in the `limb` picture (a test) |
 | `parallax` | `0` | Camera reacts to the pointer |
 | `doppler` | `0.67` | Doppler/redshift asymmetry of the disk: `0` = film look (symmetric), `1` = fully physical |
 | `flare` | `0.9` | Lens flare strength (veiling glow, anamorphic streak, ghosts); `0` disables |
@@ -80,7 +81,7 @@ Set through the host's property panel or the query string, e.g. `index.html?qual
 | `debug` | `0` | Stats panel: fps, GPU ms, render scale, audio level |
 
 Capture aids: `t=<sec>` start time, `still=1` freeze, `syncbake=1` bake the nebula in one
-frame, `phase=<deg>` an offset to where the craft is on its orbit, `look=hole|moon` + `zoom=<n>`
+frame, `phase=<deg>` an offset to where the craft is on its orbit, `look=hole|star` + `zoom=<n>`
 to frame a subject. For profiling, `p_<presetKey>=<n>` overrides one value of the
 quality preset (for example `p_bhSteps=60`).
 
@@ -143,6 +144,22 @@ rather than the look:
   so that a few more points show and the turning of the sky can be seen.
 - **Nebula.** A bright emission nebula has a surface brightness around 10⁻⁵ W/m²/sr,
   ten orders of magnitude below the deck. `nebula` defaults to 0.
+- **The orbiting star.** A star like the sun survives 6.8 radii out (the hole would
+  only pull one apart inside about 1.1), but at this hole's size it is 0.4 of a pixel
+  across: a point. It shines by itself, so in that one pixel it outshines the deck
+  about a hundredfold; the picture carries a tenth of that. It goes round in about 43
+  hours at 0.29 c on an orbit tilted 17 degrees, in real time like the craft, brighter
+  and bluer coming towards the camera and dimmer and redder going away. For about half
+  of each orbit it is under the disk and hidden. Nothing with a visible disc of its
+  own could be there: a body that large would be torn apart unless it weighed
+  hundreds of suns.
+- **The co-orbiting body (a test).** A rock a few hundred kilometres across on almost
+  the same orbit as SLV-2, about seventy of its own radii away, so that it shows a
+  disc under a degree wide. It is not in orbit round the craft: this close to the
+  hole a body only holds on to things within ten to twelve of its radii, and from
+  there it would fill a third of the frame. It gets about seven hundred times the
+  light a planet gets from the sun, so its lit side runs near 2000 K and its night
+  side glows a dull red.
 - **The other craft.** Its glint is the one thing deliberately brighter than it
   should be: disk light off a fourteen-metre sheet two astronomical units away would
   be around magnitude 22. It is shown as a small star, about as bright as the
@@ -167,7 +184,8 @@ Hawking radiation is not shown in any of them: for a hole this heavy it is about
 6 × 10⁻¹⁶ K, at wavelengths longer than the hole is wide. The inner temperature
 (6000 K) and the depths the maps see to are assumptions, not derived values.
 
-The other craft looks different to each instrument: a glint in `wfi`, the same light
+The star shows in `spm` in the colour of its own shift and in `tir` as a hot point,
+and not at all in `xrm`. The other craft looks different to each instrument: a glint in `wfi`, the same light
 tinted by the two craft's closing speed in `spm`, a faint cold point in `tir`, and
 nothing in `xrm`.
 

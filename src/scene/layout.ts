@@ -57,5 +57,3 @@ export type ShotName = keyof typeof SHOTS;
 
 export const FOV_Y = (50 * Math.PI) / 180;
 
-/** A small moon just above the disk, placed for the `limb` shot. */
-export const MOON = { pos: [6.3, 2.0, 1.5] as Vec3, radius: 0.12 };

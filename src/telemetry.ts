@@ -46,14 +46,24 @@ export class Telemetry {
     this.stats.append(grid);
     this.trend = new Trend(this.stats);
     this.audioHost = document.createElement('section');
+    // Shown only when the section sits in the observer card: there the sound is the craft's own instrument.
+    const source = document.createElement('div');
+    source.className = 'label source';
+    source.textContent = 'Plasma wave · tip sensors';
+    this.audioHost.append(source);
     dock.append(this.stats, this.audioHost);
   }
 
+  /** Moves the audio section into `parent`: this panel, or the observer card. */
+  placeAudio(parent: HTMLElement): void {
+    if (this.audioHost.parentElement !== parent) parent.append(this.audioHost);
+  }
+
   /** Shows or hides the two halves; the panel disappears when both are off. */
-  setVisible(stats: boolean, audio: boolean): void {
+  setVisible(stats: boolean, audio: boolean, audioHere = true): void {
     this.stats.hidden = !stats;
     this.audioHost.hidden = !audio;
-    this.dock.hidden = !stats && !audio;
+    this.dock.hidden = !stats && !(audio && audioHere);
   }
 
   /** Call once per rendered frame while the stats are shown. */

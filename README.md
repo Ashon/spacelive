@@ -1,4 +1,4 @@
-# SpaceLive
+# DeepSpaceLive
 
 A procedural, cinematic 3D space live wallpaper. Everything on screen is generated
 in shaders — no textures, models or runtime dependencies — and the build is a single

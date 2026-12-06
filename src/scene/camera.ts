@@ -53,6 +53,12 @@ function currentShot(t: number, mode: ShotMode): Shot {
   return SHOTS.arc;
 }
 
+/** Distance from the hole of the craft that flies `mode`, without the idle drift. */
+export function stationRange(t: number, mode: ShotMode): number {
+  const [x, y, z] = currentShot(t, mode).pos;
+  return Math.hypot(x, y, z);
+}
+
 /** Where the tour is: holding `from`, or `progress` of the way to `to`. */
 export function tourPhase(t: number, mode: ShotMode): { from: ShotName; to: ShotName | null; progress: number } {
   if (mode !== 'tour') return { from: mode, to: null, progress: 0 };

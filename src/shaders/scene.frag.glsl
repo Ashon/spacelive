@@ -14,6 +14,9 @@ uniform sampler3D uNoise;   // tileable gradient noise, see noiseTexture.ts
 uniform float uEnvTexel;  // radians per cubemap texel
 uniform vec3 uMoonPos;
 uniform float uMoonR;
+uniform vec3 uCraftDir;    // direction to the other craft, from the camera
+uniform float uCraftGlint; // its brightness; 0 when it is not in this picture
+uniform vec2 uSkyTurn;    // cos, sin of how far the craft has gone round its orbit
 uniform float uSkyGain;   // per-shot sky exposure: tight shots stop down for the disk
 uniform float uDoppler;   // 0 = film look (no approaching/receding asymmetry), 1 = physical
 uniform float uHorizonGlow;
@@ -512,12 +515,22 @@ void main() {
   float nearDust;
   traceBlackHole(ro, rd, col, T, dir, shadow, nearDust);
 
+  float calm = smoothstep(0.015, 0.4, 1.0 - dot(rd, dir));
+  // The picture is drawn in the orbiting craft's frame: the sky has turned
+  // about the disk's axis by as much as the craft has travelled.
+  dir = vec3(dir.x * uSkyTurn.x - dir.z * uSkyTurn.y, dir.y, dir.x * uSkyTurn.y + dir.z * uSkyTurn.x);
   vec3 cu = cubeUv(dir);
   vec2 jx = dFdx(cu.xy);
   vec2 jy = dFdy(cu.xy);
-  float calm = smoothstep(0.015, 0.4, 1.0 - dot(rd, dir));
   // Derivatives are taken above, outside the branch.
   if (T > 0.004) col += T * uSkyGain * sky(dir, cu, jx, jy, calm);
+
+  // The other craft is far too small to resolve at this range: all that
+  // shows is a glint of disk light off its sheet, about a pixel across.
+  if (uCraftGlint > 0.0) {
+    float off = acos(clamp(dot(rd, uCraftDir), -1.0, 1.0)) / uPixAngle;
+    col += vec3(1.0, 0.9, 0.78) * uCraftGlint * exp(-0.5 * off * off);
+  }
 
   // Alpha feeds the lens pass: positive = near-dust coverage (depth of
   // field), negative = looking into the hole's shadow (flare hold-back).

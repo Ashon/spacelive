@@ -5,7 +5,7 @@ import { DEFAULTS, THEMES, type Config } from './config';
 const PARAM: Partial<Record<keyof Config, string>> = {
   quality: 'quality', theme: 'theme', seed: 'seed', shot: 'shot', fps: 'fps', exposure: 'exposure',
   speed: 'speed', doppler: 'doppler', flare: 'flare', horizonGlow: 'glow', shadowHold: 'shadow',
-  sound: 'sound', scopes: 'scopes', volume: 'volume', dof: 'dof', grain: 'grain', chroma: 'chroma', dustDetail: 'dust', hdr: 'hdr', hdrPeak: 'hdrpeak', parallax: 'parallax', debug: 'debug', probe: 'probe',
+  sound: 'sound', scopes: 'scopes', volume: 'volume', dof: 'dof', grain: 'grain', chroma: 'chroma', dustDetail: 'dust', hdr: 'hdr', hdrPeak: 'hdrpeak', parallax: 'parallax', orbit: 'orbit', debug: 'debug', probe: 'probe', uiFade: 'fade',
 };
 
 /** Builds a shareable URL holding every setting that differs from its default. */
@@ -38,6 +38,7 @@ export function createControls(
   camera.add(cfg, 'shot', ['tour', 'arc', 'limb']).name('shot');
   camera.add(cfg, 'speed', 0, 5, 0.05).name('animation speed');
   camera.add(cfg, 'parallax').name('pointer parallax');
+  camera.add(cfg, 'orbit').name('orbit (sky drifts)');
   camera.add(cfg, 'probe').name('observer card').onChange(soundChanged);
 
   const disk = gui.addFolder('Black hole');
@@ -66,6 +67,7 @@ export function createControls(
   render.add(cfg, 'hdr', ['auto', 'on', 'off']).name('HDR output').onChange(rebuild);
   render.add(cfg, 'fps', 0, 144, 1).name('fps cap (0 = display)');
   render.add(cfg, 'debug').name('stats').onChange(soundChanged);
+  render.add(cfg, 'uiFade', 0, 60, 1).name('hide panels after (s, 0 = never)');
 
   const actions = {
     copyUrl: () => void navigator.clipboard?.writeText(settingsUrl(cfg)),
@@ -80,27 +82,8 @@ export function createControls(
   gui.add(actions, 'copyUrl').name('Copy settings URL');
   gui.add(actions, 'reset').name('Reset to defaults');
 
-  if (!import.meta.env.DEV) {
-    // Outside development the panel must not sit on a wallpaper: it starts
-    // folded, and is only visible for a few seconds after the pointer moves.
-    gui.close();
-    const el = gui.domElement;
-    el.style.transition = 'opacity 0.6s';
-    let timer = 0;
-    const wake = () => {
-      el.style.opacity = '1';
-      el.style.pointerEvents = 'auto';
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        if (el.matches(':hover') || el.contains(document.activeElement)) return wake();
-        el.style.opacity = '0';
-        el.style.pointerEvents = 'none';
-      }, 3500);
-    };
-    window.addEventListener('pointermove', wake);
-    window.addEventListener('pointerdown', wake);
-    wake();
-  }
+  // Outside development the panel starts folded, so it does not sit on a wallpaper.
+  if (!import.meta.env.DEV) gui.close();
 
   window.addEventListener('keydown', (e) => {
     // 1 and 2 pick a framing, 0 returns to the tour.

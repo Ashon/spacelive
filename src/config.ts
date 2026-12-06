@@ -73,6 +73,10 @@ export interface Config {
   /** Fixed scene scale (0..1]; 0 enables dynamic resolution. */
   scale: number;
   parallax: boolean;
+  /** Let the sky turn as the craft goes round its orbit. */
+  orbit: boolean;
+  /** Where on its orbit the craft starts, in degrees, for reproducible captures. */
+  orbitStart: number;
   /** Doppler/redshift asymmetry of the disk: 0 = film look, 1 = physically lopsided. */
   doppler: number;
   /** Strength of lens flare (veiling glow, streak, ghosts); 0 disables it. */
@@ -110,7 +114,9 @@ export interface Config {
   syncBake: boolean;
   /** Camera move: a slow tour between the two framings, or hold one of them. */
   shot: 'tour' | 'arc' | 'limb';
-  /** Show the observer craft's card under the title bar. */
+  /** Seconds without pointer movement before every panel fades out; 0 keeps them. */
+  uiFade: number;
+  /** Show the observer craft's card (bottom left). */
   probe: boolean;
   /** Dev capture aids: aim the camera at a subject and narrow the field of view. */
   look: '' | 'hole' | 'moon';
@@ -132,6 +138,8 @@ export const DEFAULTS: Config = {
   speed: 0.15,
   scale: 0,
   parallax: false,
+  orbit: true,
+  orbitStart: 0,
   doppler: 0.67,
   flare: 0.9,
   horizonGlow: 0.45,
@@ -152,6 +160,7 @@ export const DEFAULTS: Config = {
   syncBake: false,
   shot: 'limb',
   probe: true,
+  uiFade: 8,
   look: '',
   zoom: 1,
   capture: false,
@@ -182,6 +191,8 @@ export function loadConfig(search = location.search): Config {
     speed: num(q.get('speed'), DEFAULTS.speed, 0, 20),
     scale: num(q.get('scale'), DEFAULTS.scale, 0, 1),
     parallax: flag('parallax', DEFAULTS.parallax),
+    orbit: flag('orbit', DEFAULTS.orbit),
+    orbitStart: Number(q.get('phase') ?? DEFAULTS.orbitStart) || 0,
     doppler: num(q.get('doppler'), DEFAULTS.doppler, 0, 1),
     flare: num(q.get('flare'), DEFAULTS.flare, 0, 3),
     horizonGlow: num(q.get('glow'), DEFAULTS.horizonGlow, 0, 5),
@@ -197,6 +208,7 @@ export function loadConfig(search = location.search): Config {
     hdrPeak: num(q.get('hdrpeak'), DEFAULTS.hdrPeak, 1, 16),
     debug: flag('debug', DEFAULTS.debug),
     probe: flag('probe', DEFAULTS.probe),
+    uiFade: Math.max(0, Number(q.get('fade') ?? DEFAULTS.uiFade) || 0),
     ui: flag('ui', DEFAULTS.ui),
     time: num(q.get('t'), DEFAULTS.time, 0, 1e7),
     still: flag('still', DEFAULTS.still),

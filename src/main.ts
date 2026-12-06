@@ -3,6 +3,7 @@ import { Renderer } from './render/renderer';
 import { Ambience } from './audio/ambience';
 import { Scopes } from './audio/scopes';
 import { Brand } from './brand';
+import { fadeWhenIdle } from './idle';
 import { Probe } from './probe';
 import { Telemetry } from './telemetry';
 import { createControls } from './ui';
@@ -15,7 +16,7 @@ let renderer: Renderer | null = null;
 
 function showError(e: unknown): void {
   errBox.hidden = false;
-  errBox.textContent = `SpaceLive failed to start:\n${e instanceof Error ? e.message : String(e)}`;
+  errBox.textContent = `DeepSpaceLive failed to start:\n${e instanceof Error ? e.message : String(e)}`;
   console.error(e);
 }
 
@@ -79,6 +80,7 @@ function tick(elapsed: number): void {
   pointerY += (py - pointerY) * ease;
 
   try {
+    renderer.measureLight = probe !== null && cfg.probe && panelsShown;
     renderer.render(simTime, dt, pointerX, pointerY);
   } catch (e) {
     showError(e);
@@ -90,7 +92,8 @@ function tick(elapsed: number): void {
 
   if (cfg.debug && panelsShown) telemetry.update(elapsed, renderer.stats, ambience.status());
   brand?.sync(cfg.shot);
-  if (probe && cfg.probe && panelsShown && renderer.camera) probe.update(elapsed, renderer.camera, canvas.width / canvas.height, simTime, cfg.shot);
+  probe?.track(cfg.probe && panelsShown ? renderer.companion : null);
+  if (probe && cfg.probe && panelsShown && renderer.camera) probe.update(elapsed, renderer.camera, canvas.width / canvas.height, simTime, cfg.shot, renderer.light, renderer.orbitPhase);
 }
 
 window.addEventListener('resize', resize);
@@ -183,13 +186,18 @@ const ambience = new Ambience();
 // colours the nebula.
 const hudAccent: [number, number, number] = [0.93, 0.66, 0.42];
 document.documentElement.style.setProperty('--hud-accent', `rgb(${hudAccent.map((c) => Math.round(c * 255)).join(' ')})`);
-const telemetry = new Telemetry(document.getElementById('dock') as HTMLDivElement);
+const dock = document.getElementById('dock') as HTMLDivElement;
+const telemetry = new Telemetry(dock);
 const scopes = new Scopes(hudAccent, telemetry.audioHost);
 let panelsShown = true;
 let brand: Brand | null = null;
 let probe: Probe | null = null;
 const syncSound = (): void => {
-  telemetry.setVisible(cfg.debug && panelsShown, cfg.scopes && cfg.sound && panelsShown);
+  // The sound is what the craft's tip sensors pick up, so its scopes belong on
+  // the observer card; without the card they fall back to the stats panel.
+  const inCard = probe !== null && cfg.probe;
+  telemetry.placeAudio(inCard ? probe!.audioSlot : dock);
+  telemetry.setVisible(cfg.debug && panelsShown, cfg.scopes && cfg.sound && panelsShown, !inCard);
   probe?.setVisible(cfg.probe && panelsShown);
   ambience.setVolume(cfg.volume);
   ambience.setEnabled(cfg.sound);
@@ -206,8 +214,10 @@ if (cfg.ui) {
     brand?.setVisible(visible);
     syncSound();
   });
+  fadeWhenIdle(() => cfg.uiFade);
   probe = new Probe(document.getElementById('probe') as HTMLElement);
   probe.setVisible(cfg.probe);
+  syncSound();
   brand = new Brand(document.getElementById('brand') as HTMLElement, (shot) => {
     cfg.shot = shot;
     gui.controllersRecursive().forEach((c) => c.updateDisplay());

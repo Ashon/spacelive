@@ -1,7 +1,7 @@
 {
   "file": "index.html",
   "type": "web",
-  "title": "SpaceLive",
+  "title": "DeepSpaceLive",
   "description": "Procedural cinematic space: a lensed black hole with a volumetric accretion disk, over a nebula.",
   "general": {
     "properties": {

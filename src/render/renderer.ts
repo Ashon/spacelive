@@ -1,7 +1,8 @@
 import { PRESETS, THEMES, resolveQuality, type Config, type QualityName, type QualityPreset } from '../config';
 import { Program } from '../gl/program';
 import { createTarget, destroyTarget, pickFormats, type HdrFormats, type Target } from '../gl/target';
-import { computeCamera, type CameraState } from '../scene/camera';
+import { computeCamera, stationRange, type CameraState } from '../scene/camera';
+import { companionPosition, orbitRate, TIME_SCALE } from '../scene/orbit';
 import { MOON } from '../scene/layout';
 import { DynRes } from './dynres';
 import { NebulaBaker } from './nebula';
@@ -170,6 +171,26 @@ export class Renderer {
     return 1000 / (this.cfg.fps > 0 ? Math.min(this.cfg.fps, 60) : 60);
   }
 
+  /** Mean brightness of the picture (linear, before exposure); null until first read. */
+  light: number | null = null;
+  /** Set while something is showing `light`; the reading is skipped otherwise. */
+  measureLight = false;
+  private lightPbo: WebGLBuffer | null = null;
+  private lightSync: WebGLSync | null = null;
+  private lightSize = 0;
+  private lightFrame = 0;
+
+  /**
+   * The other craft, when it is in this picture: where it falls on screen
+   * (-1..1 across and up) and how far away it is.
+   */
+  companion: { x: number; y: number; range: number } | null = null;
+
+  /** How far round its orbit the craft on screen has gone, in radians. */
+  orbitPhase = 0;
+  private orbitClock = NaN;
+  private orbitSeeded = false;
+
   /** The camera of the last rendered frame. */
   camera: CameraState | null = null;
 
@@ -236,6 +257,9 @@ export class Renderer {
     this.sceneTarget = this.streakA = this.streakB = null;
     this.history = [];
     this.bloom = [];
+    // A reading in flight belongs to the targets just destroyed.
+    if (this.lightSync) gl.deleteSync(this.lightSync);
+    this.lightSync = null;
   }
 
   private draw(target: Target | null): void {
@@ -257,6 +281,18 @@ export class Renderer {
   }
 
   render(time: number, dtMs: number, pointerX: number, pointerY: number): void {
+    // Advance the orbit by the animation time that has passed. A jump in time
+    // (a capture seeking, a reset) moves the clock without moving the craft.
+    if (!this.orbitSeeded) {
+      this.orbitPhase = (this.cfg.orbitStart * Math.PI) / 180;
+      this.orbitSeeded = true;
+    }
+    const step = time - this.orbitClock;
+    if (this.cfg.orbit && step > 0 && step < 1) {
+      this.orbitPhase = (this.orbitPhase + orbitRate(stationRange(time, this.cfg.shot)) * TIME_SCALE * step) % (2 * Math.PI);
+    }
+    this.orbitClock = time;
+
     const gl = this.gl;
     if (gl.isContextLost() || !this.sceneTarget) return;
     gl.bindVertexArray(this.vao);
@@ -299,6 +335,26 @@ export class Renderer {
     const phase = still ? this.cfg.phase : LATTICE_PHASE[this.frame % LATTICE_PHASE.length] * temporal;
     const cam = (this.camera = computeCamera(time, pointerX, pointerY, this.canvas.width / this.canvas.height, this.cfg.shot, this.cfg.look, this.cfg.zoom));
 
+    // SLV-2 (limb) can see SLV-1 go by on the inner orbit.
+    let craftDir: [number, number, number] = [0, 0, 1];
+    let craftGlint = 0;
+    this.companion = null;
+    if (this.cfg.shot === 'limb' && this.cfg.orbit) {
+      const p = companionPosition(time);
+      const v = [p[0] - cam.pos[0], p[1] - cam.pos[1], p[2] - cam.pos[2]];
+      const range = Math.hypot(v[0], v[1], v[2]);
+      craftDir = [v[0] / range, v[1] / range, v[2] / range];
+      craftGlint = Math.min(6, 40 / (range * range));
+      const m = cam.mat;
+      const depth = v[0] * m[6] + v[1] * m[7] + v[2] * m[8];
+      if (depth > 0) {
+        const aspect = this.canvas.width / this.canvas.height;
+        const x = (v[0] * m[0] + v[1] * m[1] + v[2] * m[2]) / (depth * cam.tanFov * aspect);
+        const y = (v[0] * m[3] + v[1] * m[4] + v[2] * m[5]) / (depth * cam.tanFov);
+        if (Math.abs(x) < 1 && Math.abs(y) < 1) this.companion = { x, y, range };
+      }
+    }
+
     // --- scene (HDR, scaled resolution)
     this.scene
       .use()
@@ -308,6 +364,9 @@ export class Renderer {
       .f3('uCamPos', cam.pos)
       .m3('uCam', cam.mat)
       .f1('uTanFov', cam.tanFov)
+      .f3('uCraftDir', craftDir)
+      .f1('uCraftGlint', craftGlint)
+      .f2('uSkyTurn', Math.cos(this.orbitPhase), Math.sin(this.orbitPhase))
       .f1('uSkyGain', cam.skyGain)
       .f1('uDoppler', this.cfg.doppler)
       .f1('uHorizonGlow', this.cfg.horizonGlow)
@@ -389,12 +448,58 @@ export class Renderer {
       .f1('uStreakAmt', 0.13)
       .f1('uSharpen', sceneT.w < this.canvas.width ? 0.22 : 0);
     this.draw(null);
+    if (this.measureLight) this.sampleLight();
 
     if (timing) {
       gl.endQuery(this.timerExt!.TIME_ELAPSED_EXT);
       this.pendingQuery = this.activeQuery;
       this.activeQuery = null;
     }
+  }
+
+  /**
+   * Reads the mean brightness of the frame from the smallest bloom level,
+   * every sixth frame. The pixels go to a buffer on the GPU and are fetched a
+   * few frames later, once a fence says they are ready, so the read never
+   * stalls the pipeline the way a direct readPixels would.
+   */
+  private sampleLight(): void {
+    const gl = this.gl;
+    const t = this.bloom[this.bloom.length - 1];
+    if (!t) return;
+    if (this.lightSync) {
+      const state = gl.clientWaitSync(this.lightSync, 0, 0);
+      if (state === gl.TIMEOUT_EXPIRED) return;
+      gl.deleteSync(this.lightSync);
+      this.lightSync = null;
+      if (state === gl.WAIT_FAILED || !this.lightPbo) return;
+      const px = new Float32Array(this.lightSize);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.lightPbo);
+      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      let sum = 0;
+      for (let i = 0; i < px.length; i += 4) sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+      const mean = sum / (px.length / 4);
+      if (Number.isFinite(mean)) this.light = mean;
+      return;
+    }
+    if (++this.lightFrame % 6 !== 0) return;
+    const size = t.w * t.h * 4;
+    if (!this.lightPbo || size !== this.lightSize) {
+      if (this.lightPbo) gl.deleteBuffer(this.lightPbo);
+      this.lightPbo = gl.createBuffer();
+      this.lightSize = size;
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.lightPbo);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, size * 4, gl.STREAM_READ);
+    } else {
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.lightPbo);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+    gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.FLOAT, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    this.lightSync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
   }
 
   /** Blocks until the GPU has finished everything issued so far (profiling only). */

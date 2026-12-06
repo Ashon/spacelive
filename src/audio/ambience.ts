@@ -18,6 +18,8 @@ export class Ambience {
   private readonly scope = new Float32Array(2048);
   private starting: Promise<void> | null = null;
   private volume = 0.6;
+  private place: { low: BiquadFilterNode; high: BiquadFilterNode; level: GainNode } | null = null;
+  private closeness = 0;
   private enabled = false;
   private held = false;
 
@@ -54,6 +56,34 @@ export class Ambience {
     let sum = 0;
     for (const v of this.scope) sum += v * v;
     return `${(10 * Math.log10(sum / this.scope.length + 1e-12)).toFixed(0)} dBFS`;
+  }
+
+  /**
+   * How far in the craft is: 0 on the outer (limb) orbit, 1 on the inner
+   * (arc) one. Closer to the hole the gas is denser and the magnetic field
+   * stronger, so the waves the tail sensors pick up are stronger and sit
+   * higher: the sound gets a little louder and brighter and loses some of its
+   * low end. This tilts the spectrum; it does not shift the pitch.
+   */
+  setCloseness(c: number): void {
+    const next = Math.max(0, Math.min(1, c));
+    if (Math.abs(next - this.closeness) < 0.01) return;
+    this.closeness = next;
+    this.applyCloseness(1.5);
+  }
+
+  private applyCloseness(seconds: number): void {
+    const { context, place } = this;
+    if (!context || !place) return;
+    const c = this.closeness;
+    const now = context.currentTime;
+    const glide = (param: AudioParam, value: number): void => {
+      if (seconds > 0) param.setTargetAtTime(value, now, seconds);
+      else param.value = value;
+    };
+    glide(place.high.gain, 5 * c);
+    glide(place.low.gain, -3 * c);
+    glide(place.level.gain, Math.pow(10, (1.5 * c) / 20));
   }
 
   private apply(): void {
@@ -104,11 +134,21 @@ export class Ambience {
     gain.gain.value = 0;
     const analyser = context.createAnalyser();
     analyser.fftSize = 2048;
-    node.connect(gain).connect(context.destination);
+    // Where the craft is colours what its sensors pick up (see setCloseness).
+    const low = context.createBiquadFilter();
+    low.type = 'lowshelf';
+    low.frequency.value = 140;
+    const high = context.createBiquadFilter();
+    high.type = 'highshelf';
+    high.frequency.value = 900;
+    const place = context.createGain();
+    this.place = { low, high, level: place };
+    node.connect(low).connect(high).connect(place).connect(gain).connect(context.destination);
     gain.connect(analyser);
     this.context = context;
     this.gain = gain;
     this.analyser = analyser;
+    this.applyCloseness(0);
 
     // Separate left and right taps for the spectrogram and the phase scope.
     const splitter = context.createChannelSplitter(2);

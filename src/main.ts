@@ -3,6 +3,7 @@ import { Renderer } from './render/renderer';
 import { Ambience } from './audio/ambience';
 import { Scopes } from './audio/scopes';
 import { Brand } from './brand';
+import { ARC_RADIUS, LIMB_RADIUS } from './scene/orbit';
 import { fadeWhenIdle } from './idle';
 import { Probe } from './probe';
 import { Telemetry } from './telemetry';
@@ -80,7 +81,8 @@ function tick(elapsed: number): void {
   pointerY += (py - pointerY) * ease;
 
   try {
-    renderer.measureLight = probe !== null && cfg.probe && panelsShown;
+    // The photometer's curve is of the real picture, not of a false-colour map.
+    renderer.measureLight = probe !== null && cfg.probe && panelsShown && cfg.view === 'wfi';
     renderer.render(simTime, dt, pointerX, pointerY);
   } catch (e) {
     showError(e);
@@ -91,8 +93,13 @@ function tick(elapsed: number): void {
   if (cfg.scopes && cfg.sound && panelsShown) scopes.draw(ambience, dt);
 
   if (cfg.debug && panelsShown) telemetry.update(elapsed, renderer.stats, ambience.status());
-  brand?.sync(cfg.shot);
+  brand?.sync(cfg.shot, cfg.view);
   probe?.track(cfg.probe && panelsShown ? renderer.companion : null);
+  // The sound follows the craft: brighter and a touch louder on the inner orbit.
+  if (renderer.camera) {
+    const range = Math.hypot(...renderer.camera.pos);
+    ambience.setCloseness((LIMB_RADIUS - range) / (LIMB_RADIUS - ARC_RADIUS));
+  }
   if (probe && cfg.probe && panelsShown && renderer.camera) probe.update(elapsed, renderer.camera, canvas.width / canvas.height, simTime, cfg.shot, renderer.light, renderer.orbitPhase);
 }
 
@@ -218,10 +225,18 @@ if (cfg.ui) {
   probe = new Probe(document.getElementById('probe') as HTMLElement);
   probe.setVisible(cfg.probe);
   syncSound();
-  brand = new Brand(document.getElementById('brand') as HTMLElement, (shot) => {
-    cfg.shot = shot;
-    gui.controllersRecursive().forEach((c) => c.updateDisplay());
-  });
+  const refresh = (): void => gui.controllersRecursive().forEach((c) => c.updateDisplay());
+  brand = new Brand(
+    document.getElementById('brand') as HTMLElement,
+    (shot) => {
+      cfg.shot = shot;
+      refresh();
+    },
+    (view) => {
+      cfg.view = view;
+      refresh();
+    },
+  );
 }
 // For the profiling scripts: read the renderer's stats from outside.
 if (import.meta.env.DEV) {

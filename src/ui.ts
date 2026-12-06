@@ -5,7 +5,7 @@ import { DEFAULTS, THEMES, type Config } from './config';
 const PARAM: Partial<Record<keyof Config, string>> = {
   quality: 'quality', theme: 'theme', seed: 'seed', shot: 'shot', fps: 'fps', exposure: 'exposure',
   speed: 'speed', doppler: 'doppler', flare: 'flare', horizonGlow: 'glow', shadowHold: 'shadow',
-  sound: 'sound', scopes: 'scopes', volume: 'volume', dof: 'dof', grain: 'grain', chroma: 'chroma', dustDetail: 'dust', hdr: 'hdr', hdrPeak: 'hdrpeak', parallax: 'parallax', orbit: 'orbit', debug: 'debug', probe: 'probe', uiFade: 'fade',
+  sound: 'sound', scopes: 'scopes', volume: 'volume', dof: 'dof', grain: 'grain', chroma: 'chroma', dustDetail: 'dust', hdr: 'hdr', hdrPeak: 'hdrpeak', parallax: 'parallax', orbit: 'orbit', view: 'view', debug: 'debug', probe: 'probe', uiFade: 'fade',
 };
 
 /** Builds a shareable URL holding every setting that differs from its default. */
@@ -36,6 +36,7 @@ export function createControls(
 
   const camera = gui.addFolder('Camera');
   camera.add(cfg, 'shot', ['tour', 'arc', 'limb']).name('shot');
+  camera.add(cfg, 'view', ['wfi', 'spm', 'tir', 'xrm']).name('instrument');
   camera.add(cfg, 'speed', 0, 5, 0.05).name('animation speed');
   camera.add(cfg, 'parallax').name('pointer parallax');
   camera.add(cfg, 'orbit').name('orbit (sky drifts)');

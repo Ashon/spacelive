@@ -14,8 +14,9 @@ uniform sampler3D uNoise;   // tileable gradient noise, see noiseTexture.ts
 uniform float uEnvTexel;  // radians per cubemap texel
 uniform vec3 uMoonPos;
 uniform float uMoonR;
+uniform int uView;         // which instrument's picture: 0 imager, 1 line-shift map, 2 thermal, 3 X-ray
 uniform vec3 uCraftDir;    // direction to the other craft, from the camera
-uniform float uCraftGlint; // its brightness; 0 when it is not in this picture
+uniform vec3 uCraftColor;  // how it shows to this instrument; black when it does not
 uniform vec2 uSkyTurn;    // cos, sin of how far the craft has gone round its orbit
 uniform float uSkyGain;   // per-shot sky exposure: tight shots stop down for the disk
 uniform float uDoppler;   // 0 = film look (no approaching/receding asymmetry), 1 = physical
@@ -239,6 +240,52 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
   float g = mix(1.0, dop * sqrt(max(1.0 - 1.0 / r, 0.0)), uDoppler);
   float g3 = g * g * g;
   float g4 = g3 * g;   // bolometric intensity of an optically thick emitter scales as g^4
+
+  if (uView != 0) {
+    // What the other instruments make of the same gas. Both use the full
+    // physical shift whatever uDoppler says: they measure it, they do not paint it.
+    float shift = dop * sqrt(max(1.0 - 1.0 / r, 0.0));
+    vec3 map;
+    if (uView == 1) {
+      // Spectro-polarimeter: how far a spectral line has moved. Bluer where the
+      // gas comes towards the craft, redder where it leaves, and redder
+      // everywhere close in, where light loses energy climbing away from the hole.
+      float s = clamp((shift - 1.0) / 0.3, -1.0, 1.0);
+      map = s < 0.0 ? mix(vec3(0.40, 0.39, 0.38), vec3(0.90, 0.14, 0.07), -s)
+                    : mix(vec3(0.40, 0.39, 0.38), vec3(0.08, 0.33, 1.0), s);
+    } else {
+      // Thermal imager: the gas's own temperature. A thin disk cools outwards
+      // as r^-3/4, and the craft sees that temperature scaled by the same shift.
+      // At these wavelengths brightness rises only in proportion to
+      // temperature, so the cool outer dust is nearly as bright as the core.
+      float kelvin = 6000.0 * pow(DISK_IN / r, 0.75) * shift;
+      float t = saturate((kelvin - 1500.0) / 5000.0);
+      map = t < 0.35 ? mix(vec3(0.05, 0.0, 0.25), vec3(0.60, 0.05, 0.50), t / 0.35)
+          : t < 0.65 ? mix(vec3(0.60, 0.05, 0.50), vec3(0.95, 0.45, 0.10), (t - 0.35) / 0.30)
+          : t < 0.90 ? mix(vec3(0.95, 0.45, 0.10), vec3(1.0, 0.90, 0.40), (t - 0.65) / 0.25)
+                     : mix(vec3(1.0, 0.90, 0.40), vec3(1.0), (t - 0.90) / 0.10);
+      map *= 0.45 + 0.55 * t;
+    }
+    if (uView == 3) {
+      // X-ray monitor. The disk of a hole this size is far too cool to shine in
+      // X-rays itself; what the monitor sees is the corona's light reflected
+      // off the innermost gas, strongest at the inner edge (about r^-3) and
+      // carrying an iron line whose energy is moved by the same shift. X-rays
+      // go through about nine times more gas than visible light does:
+      // the billows on top of the deck vanish, and only the dense mid-plane,
+      // which stops everything, still hides what is behind it.
+      float s = clamp((shift - 1.0) / 0.3, -1.0, 1.0) * 0.5 + 0.5;
+      vec3 line = mix(vec3(0.35, 0.10, 0.90), vec3(0.20, 0.90, 1.0), s);
+      float reflected = pow(DISK_IN / r, 3.0) * shift * shift * shift * shift;
+      return vec4(line * reflected * dens * 2.2, dens * 0.72);
+    }
+    // Keep the clumps readable; opaque gas comes out at the map's own colour.
+    // Heat radiation is stopped about six times less than visible light, so the
+    // thermal map sees some way into the deck; the line-shift map uses visible
+    // light and is blocked exactly as the photograph is.
+    float stop = uView == 2 ? 1.1 : 6.5;
+    return vec4(map * (0.6 + 0.4 * clump) * dens * stop, dens * stop);
+  }
 
   // Thermal glow: only the inner gas is hot enough to shine by itself.
   float heat = 0.22 + 1.9 * clump * clump;
@@ -484,10 +531,13 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
 
   // Hot gas between the camera and the hole glows in front of the shadow
   // whether or not the ray goes on to fall in, so it is not masked out.
-  col += CORE_LIGHT * vec3(1.0, 0.62, 0.36) * haze * 0.55;
+  if (uView == 0) col += CORE_LIGHT * vec3(1.0, 0.62, 0.36) * haze * 0.55;
   // Artistic licence: a faint cold shell at the photon sphere. Rays grazing it
   // travel furthest through it, so it gathers into a thin rim around the shadow.
-  col += vec3(0.42, 0.60, 1.0) * rimGlow * uHorizonGlow * 0.016;
+  if (uView == 0) col += vec3(0.42, 0.60, 1.0) * rimGlow * uHorizonGlow * 0.016;
+  // In X-rays that same shell is the corona itself: hot gas hugging the hole,
+  // its light wrapped round the shadow by the hole's gravity.
+  if (uView == 3) col += vec3(0.55, 0.85, 1.0) * rimGlow * 0.07;
   // A ray still circling when the step budget runs out is at the photon
   // sphere. Treating it as captured keeps the shadow's edge clean; letting it
   // sample the sky scattered bright specks along the photon ring.
@@ -523,13 +573,18 @@ void main() {
   vec2 jx = dFdx(cu.xy);
   vec2 jy = dFdy(cu.xy);
   // Derivatives are taken above, outside the branch.
-  if (T > 0.004) col += T * uSkyGain * sky(dir, cu, jx, jy, calm);
+  if (T > 0.004) {
+    vec3 stars = uSkyGain * sky(dir, cu, jx, jy, calm);
+    // The maps are of the disk; the sky stays as a faint grey reference.
+    if (uView != 0) stars = vec3(dot(stars, vec3(0.3333))) * (uView == 3 ? 0.08 : 0.3);
+    col += T * stars;
+  }
 
   // The other craft is far too small to resolve at this range: all that
   // shows is a glint of disk light off its sheet, about a pixel across.
-  if (uCraftGlint > 0.0) {
+  if (uCraftColor.r + uCraftColor.g + uCraftColor.b > 0.0) {
     float off = acos(clamp(dot(rd, uCraftDir), -1.0, 1.0)) / uPixAngle;
-    col += vec3(1.0, 0.9, 0.78) * uCraftGlint * exp(-0.5 * off * off);
+    col += uCraftColor * exp(-1.4 * off * off);
   }
 
   // Alpha feeds the lens pass: positive = near-dust coverage (depth of

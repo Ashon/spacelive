@@ -2,7 +2,8 @@ import { PRESETS, THEMES, resolveQuality, type Config, type QualityName, type Qu
 import { Program } from '../gl/program';
 import { createTarget, destroyTarget, pickFormats, type HdrFormats, type Target } from '../gl/target';
 import { computeCamera, stationRange, type CameraState } from '../scene/camera';
-import { companionPosition, orbitRate, TIME_SCALE } from '../scene/orbit';
+import { companionPosition, orbitRate, orbitSpeed, TIME_SCALE } from '../scene/orbit';
+import { VIEWS } from '../config';
 import { MOON } from '../scene/layout';
 import { DynRes } from './dynres';
 import { NebulaBaker } from './nebula';
@@ -335,16 +336,47 @@ export class Renderer {
     const phase = still ? this.cfg.phase : LATTICE_PHASE[this.frame % LATTICE_PHASE.length] * temporal;
     const cam = (this.camera = computeCamera(time, pointerX, pointerY, this.canvas.width / this.canvas.height, this.cfg.shot, this.cfg.look, this.cfg.zoom));
 
+    // The instrument maps are measurements, not photographs: no lens effects on them.
+    const view = VIEWS.indexOf(this.cfg.view);
+    const mapView = view > 0;
+
     // SLV-2 (limb) can see SLV-1 go by on the inner orbit.
     let craftDir: [number, number, number] = [0, 0, 1];
-    let craftGlint = 0;
+    let craftColor: [number, number, number] = [0, 0, 0];
     this.companion = null;
     if (this.cfg.shot === 'limb' && this.cfg.orbit) {
       const p = companionPosition(time);
       const v = [p[0] - cam.pos[0], p[1] - cam.pos[1], p[2] - cam.pos[2]];
       const range = Math.hypot(v[0], v[1], v[2]);
       craftDir = [v[0] / range, v[1] / range, v[2] / range];
-      craftGlint = Math.min(6, 40 / (range * range));
+      // Kept to the brightness of a middling star: a fourteen-metre sheet at
+      // this range would not really show at all, so it must not read as an object.
+      const glint = Math.min(0.45, 3.5 / (range * range));
+      // Each instrument sees the other craft in its own way.
+      if (view === 0) {
+        // The imager: disk light glancing off the sheet.
+        craftColor = [glint, glint * 0.9, glint * 0.78];
+      } else if (view === 1) {
+        // The line-shift map: that same reflected light, moved by how fast the
+        // two craft are closing or parting along the line between them.
+        const tangent = (q: ArrayLike<number>): [number, number] => {
+          const r = Math.hypot(q[0], q[2]);
+          const speed = orbitSpeed(Math.hypot(q[0], q[1], q[2]));
+          return [(-q[2] / r) * speed, (q[0] / r) * speed];
+        };
+        const [ax, az] = tangent(p);
+        const [bx, bz] = tangent(cam.pos);
+        const parting = (ax - bx) * craftDir[0] + (az - bz) * craftDir[2];
+        const s = Math.max(-1, Math.min(1, -parting / 0.3));
+        const to = s < 0 ? [0.9, 0.14, 0.07] : [0.08, 0.33, 1.0];
+        const k = Math.abs(s);
+        craftColor = [0.4 + (to[0] - 0.4) * k, 0.39 + (to[1] - 0.39) * k, 0.38 + (to[2] - 0.38) * k].map((c) => c * glint * 1.6) as [number, number, number];
+      } else if (view === 2) {
+        // The thermal map: the sheet sits at a few hundred kelvin, colder than
+        // anything else in the frame, so it is a faint point at the cold end.
+        craftColor = [0.05 * glint, 0, 0.25 * glint];
+      }
+      // The X-ray monitor: nothing. The craft neither shines nor reflects there.
       const m = cam.mat;
       const depth = v[0] * m[6] + v[1] * m[7] + v[2] * m[8];
       if (depth > 0) {
@@ -364,8 +396,9 @@ export class Renderer {
       .f3('uCamPos', cam.pos)
       .m3('uCam', cam.mat)
       .f1('uTanFov', cam.tanFov)
+      .i1('uView', view)
       .f3('uCraftDir', craftDir)
-      .f1('uCraftGlint', craftGlint)
+      .f3('uCraftColor', craftColor)
       .f2('uSkyTurn', Math.cos(this.orbitPhase), Math.sin(this.orbitPhase))
       .f1('uSkyGain', cam.skyGain)
       .f1('uDoppler', this.cfg.doppler)
@@ -433,19 +466,19 @@ export class Renderer {
       .tex('uBloom', 1, gl.TEXTURE_2D, this.bloom[0].tex)
       .tex('uStreak', 2, gl.TEXTURE_2D, this.streakB!.tex)
       .tex('uVeil', 3, gl.TEXTURE_2D, this.bloom[this.bloom.length - 1].tex)
-      .f1('uFlareAmt', this.cfg.flare)
+      .f1('uFlareAmt', mapView ? 0 : this.cfg.flare)
       .f1('uShadowHold', this.cfg.shadowHold)
       .f1('uDof', this.cfg.dof)
-      .f1('uGrain', this.cfg.grain)
-      .f1('uChroma', this.cfg.chroma)
+      .f1('uGrain', mapView ? this.cfg.grain * 0.3 : this.cfg.grain)
+      .f1('uChroma', mapView ? 0 : this.cfg.chroma)
       .f2('uSceneTexel', 1 / sceneT.w, 1 / sceneT.h)
       .f2('uRes', this.canvas.width, this.canvas.height)
       .f1('uFrame', this.cfg.still ? 0 : this.frame)
-      .f1('uExposure', this.cfg.exposure)
+      .f1('uExposure', mapView ? 1.15 : this.cfg.exposure)
       .f1('uFade', fade)
       .f1('uHdrPeak', this.hdrOutput ? this.cfg.hdrPeak : 1)
-      .f1('uBloomAmt', 0.032 * (6 / this.bloom.length))
-      .f1('uStreakAmt', 0.13)
+      .f1('uBloomAmt', mapView ? 0 : 0.032 * (6 / this.bloom.length))
+      .f1('uStreakAmt', mapView ? 0 : 0.13)
       .f1('uSharpen', sceneT.w < this.canvas.width ? 0.22 : 0);
     this.draw(null);
     if (this.measureLight) this.sampleLight();

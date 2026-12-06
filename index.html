@@ -56,13 +56,14 @@
       }
       #brand[hidden] { display: none; }
       /* Panels fade out slowly when the pointer rests and come back quickly when it moves. */
-      #brand, #probe, #dock, #credit, #mark, .lil-gui.lil-root { transition: opacity 0.4s; }
-      .idle :is(#brand, #probe, #dock, #credit, #mark, .lil-gui.lil-root) { opacity: 0; pointer-events: none; transition: opacity 3s; }
+      #brand, #probe, #dock, #credit, #mark, #scale, .lil-gui.lil-root { transition: opacity 0.4s; }
+      .idle :is(#brand, #probe, #dock, #credit, #mark, #scale, .lil-gui.lil-root) { opacity: 0; pointer-events: none; transition: opacity 3s; }
       #brand .logo { display: flex; align-items: center; gap: 9px; color: var(--hud-accent); }
       #brand .logo svg { width: 17px; height: 17px; display: block; }
       #brand .word { font: 500 11px/1 var(--hud-display); letter-spacing: 0.34em; text-transform: uppercase; color: var(--hud-fg); }
       #brand .word b { font-weight: inherit; color: var(--hud-accent); }
       #brand nav { display: flex; align-self: stretch; margin-left: 12px; padding-left: 5px; border-left: 1px solid var(--hud-line); }
+      #brand nav + nav { margin-left: 5px; }
       #brand button {
         position: relative; margin: 0; padding: 0 9px; border: 0; background: none; cursor: pointer;
         font: 7.5px/1 var(--hud-mono); letter-spacing: 0.17em; text-transform: uppercase; color: var(--hud-dim); transition: color 0.2s;
@@ -70,6 +71,21 @@
       #brand button:hover, #brand button:focus-visible { color: var(--hud-fg); outline: none; }
       #brand button[aria-pressed="true"] { color: var(--hud-fg); }
       #brand button[aria-pressed="true"]::after { content: ""; position: absolute; left: 9px; right: 10px; bottom: 7px; height: 1px; background: var(--hud-accent); }
+
+      /* Key for the instrument maps, under the title bar. */
+      #scale {
+        position: fixed; left: 14px; top: 56px; z-index: 2; width: 244px; padding: 10px 14px 11px; pointer-events: none;
+        border-radius: var(--hud-radius); background: var(--hud-glass);
+        backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15);
+        color: var(--hud-fg); font: 10px/1.2 var(--hud-mono);
+      }
+      #scale[hidden] { display: none; }
+      #scale .bar { height: 6px; margin: 7px 0 5px; border-radius: 2px; }
+      #scale[data-view="spm"] .bar { background: linear-gradient(90deg, rgb(230, 36, 18), rgb(110, 108, 105) 50%, rgb(20, 84, 255)); }
+      #scale[data-view="tir"] .bar { background: linear-gradient(90deg, rgb(6, 0, 29), rgb(98, 8, 82) 35%, rgb(196, 93, 21) 65%, rgb(242, 218, 97) 90%, #fff); }
+      #scale[data-view="xrm"] .bar { background: linear-gradient(90deg, rgb(89, 26, 230), rgb(51, 230, 255)); }
+      #scale .ticks { display: flex; justify-content: space-between; }
+      #scale p { margin: 8px 0 0; font-size: 9px; line-height: 1.45; color: var(--hud-dim); }
 
       /* Copyright line, bottom right; the stats panel, when shown, sits just above it. */
       #credit {
@@ -145,6 +161,7 @@
   <body>
     <canvas id="c"></canvas>
     <header id="brand" hidden></header>
+    <div id="scale" class="hud" hidden></div>
     <div id="probe" class="hud" hidden></div>
     <div id="dock" class="hud" hidden></div>
     <footer id="credit" hidden>© 2026 ashon · All rights reserved · <a href="https://github.com/deepspacelive/deepspacelive.github.io" target="_blank" rel="noopener">deepspacelive</a></footer>

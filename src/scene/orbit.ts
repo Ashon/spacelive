@@ -31,8 +31,9 @@ export const TIME_SCALE = 0.588;
  */
 export const DEPLOYED = Date.UTC(2026, 11, 6, 3, 40, 42);
 
-const ARC_RADIUS = Math.hypot(...SHOTS.arc.pos);
-const LIMB_RADIUS = Math.hypot(...SHOTS.limb.pos);
+/** Radii of the two circular orbits, taken from the two framings. */
+export const ARC_RADIUS = Math.hypot(...SHOTS.arc.pos);
+export const LIMB_RADIUS = Math.hypot(...SHOTS.limb.pos);
 const COMPANION_START = (40 * Math.PI) / 180;
 
 /**
@@ -45,3 +46,13 @@ export function companionPosition(t: number): Vec3 {
   const az = COMPANION_START + (orbitRate(ARC_RADIUS) - orbitRate(LIMB_RADIUS)) * TIME_SCALE * t;
   return [ARC_RADIUS * Math.cos(az), 0.45, ARC_RADIUS * Math.sin(az)];
 }
+
+/**
+ * The hole is taken to weigh a hundred million suns, so its radius is about
+ * two astronomical units. Its Hawking temperature, 6.17e-8 K divided by the
+ * mass in suns, is then about 6e-16 K: colder than anything else in the
+ * universe and radiated at wavelengths longer than the hole is wide. No
+ * instrument on the craft could see it, which is why none claims to.
+ */
+export const HOLE_MASS_SUNS = 1e8;
+export const HAWKING_KELVIN = 6.17e-8 / HOLE_MASS_SUNS;

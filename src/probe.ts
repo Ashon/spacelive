@@ -168,7 +168,7 @@ export class Probe {
     // Light curve: how bright the picture is, which is also what the sheet's cells collect.
     const light = document.createElement('div');
     light.className = 'light';
-    light.innerHTML = '<div class="label legend"><span>Disk light · 30 s</span><span class="right">power <b data-k="power"></b></span></div>';
+    light.innerHTML = '<div class="label legend"><span>PHOT · disk light · 30 s</span><span class="right">power <b data-k="power"></b></span></div>';
     this.readouts.power = light.querySelector('[data-k]') as HTMLSpanElement;
     Object.assign(this.trace.style, { width: '100%', height: `${TRACE_H}px` });
     light.append(this.trace);

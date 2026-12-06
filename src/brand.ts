@@ -1,4 +1,5 @@
 import groteskUrl from '@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2?inline';
+import { VIEWS, type ViewName } from './config';
 import type { ShotMode } from './scene/camera';
 
 /** The mark: the lensed ring over the shadow, and the near side of the disk crossing in front. */
@@ -9,6 +10,25 @@ export const MARK_SVG =
 
 const SHOTS: ShotMode[] = ['tour', 'arc', 'limb'];
 
+/** The key shown under the title bar while an instrument map is on screen. */
+const SCALES: Record<Exclude<ViewName, 'wfi'>, { title: string; ticks: [string, string, string]; note: string }> = {
+  spm: {
+    title: 'SPM · line shift',
+    ticks: ['−30% redder', '0', 'bluer +30%'],
+    note: 'Blue: gas coming towards the craft. Red: gas leaving, and everything close to the hole, where light reddens as it climbs away.',
+  },
+  tir: {
+    title: 'TIR · temperature seen',
+    ticks: ['1500 K', '4000 K', '6500 K'],
+    note: "The gas's own heat. The outer dust is nearly as bright as the core, and the shadows of the visible picture are gone.",
+  },
+  xrm: {
+    title: 'XRM · iron line energy',
+    ticks: ['4.5 keV', '6.4 keV', '8.3 keV'],
+    note: 'The corona hugging the hole, and the inner gas it lights. X-rays pass through the dust. Hawking radiation is not in this picture: this hole glows at about 6 × 10⁻¹⁶ K, in waves longer than its own width, far beyond any detector.',
+  },
+};
+
 /**
  * Title bar, top-left: the mark and wordmark, then one tab per camera framing.
  * It wears the same glass as the other panels and hides together with them.
@@ -16,6 +36,9 @@ const SHOTS: ShotMode[] = ['tour', 'arc', 'limb'];
 export class Brand {
   private readonly tabs = new Map<ShotMode, HTMLButtonElement>();
   private current: ShotMode | null = null;
+  private readonly viewTabs = new Map<ViewName, HTMLButtonElement>();
+  private currentView: ViewName | null = null;
+  private readonly scale = document.getElementById('scale');
   private shown = true;
   /** The copyright line in the bottom-right corner; it shows and hides with the bar. */
   private readonly credit = document.getElementById('credit');
@@ -23,6 +46,7 @@ export class Brand {
   constructor(
     private readonly host: HTMLElement,
     pick: (shot: ShotMode) => void,
+    pickView: (view: ViewName) => void,
   ) {
     // The wordmark's face travels inside the page: wallpaper hosts run offline.
     const face = new FontFace('Space Grotesk', `url(${groteskUrl}) format('woff2')`, { weight: '500' });
@@ -45,7 +69,21 @@ export class Brand {
       this.tabs.set(shot, tab);
       nav.append(tab);
     }
-    host.append(logo, nav);
+    // Second group: whose instrument is on screen.
+    const views = document.createElement('nav');
+    views.setAttribute('aria-label', 'Instrument');
+    for (const view of VIEWS) {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.textContent = view;
+      tab.addEventListener('click', () => {
+        pickView(view);
+        tab.blur();
+      });
+      this.viewTabs.set(view, tab);
+      views.append(tab);
+    }
+    host.append(logo, nav, views);
     host.hidden = false;
     if (this.credit) this.credit.hidden = false;
   }
@@ -55,12 +93,28 @@ export class Brand {
     this.shown = visible;
     this.host.hidden = !visible;
     if (this.credit) this.credit.hidden = !visible;
+    if (this.scale) this.scale.hidden = !visible || this.currentView === 'wfi' || this.currentView === null;
   }
 
   /** Marks the tab of the framing in use; cheap enough to call every frame. */
-  sync(shot: ShotMode): void {
-    if (shot === this.current) return;
-    this.current = shot;
-    for (const [name, tab] of this.tabs) tab.setAttribute('aria-pressed', String(name === shot));
+  sync(shot: ShotMode, view: ViewName): void {
+    if (shot !== this.current) {
+      this.current = shot;
+      for (const [name, tab] of this.tabs) tab.setAttribute('aria-pressed', String(name === shot));
+    }
+    if (view !== this.currentView) {
+      this.currentView = view;
+      for (const [name, tab] of this.viewTabs) tab.setAttribute('aria-pressed', String(name === view));
+      if (this.scale) {
+        this.scale.hidden = !this.shown || view === 'wfi';
+        if (view !== 'wfi') {
+          const key = SCALES[view];
+          this.scale.dataset.view = view;
+          this.scale.innerHTML =
+            `<div class="label">${key.title}</div><div class="bar"></div>` +
+            `<div class="label ticks">${key.ticks.map((t) => `<span>${t}</span>`).join('')}</div><p>${key.note}</p>`;
+        }
+      }
+    }
   }
 }

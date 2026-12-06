@@ -61,6 +61,10 @@ export const THEMES: Record<string, Theme> = {
   ember: { nebulaA: [0.55, 0.14, 0.05], nebulaB: [0.10, 0.20, 0.40], nebulaCore: [1.0, 0.75, 0.40], accent: [1.0, 0.45, 0.12] },
 };
 
+/** The instruments whose picture can be put on screen, in the order the shader numbers them. */
+export const VIEWS = ['wfi', 'spm', 'tir', 'xrm'] as const;
+export type ViewName = (typeof VIEWS)[number];
+
 export interface Config {
   quality: QualityName | 'auto';
   theme: string;
@@ -114,6 +118,8 @@ export interface Config {
   syncBake: boolean;
   /** Camera move: a slow tour between the two framings, or hold one of them. */
   shot: 'tour' | 'arc' | 'limb';
+  /** Which instrument's picture is shown: the imager, the line-shift map, the thermal map or the X-ray map. */
+  view: ViewName;
   /** Seconds without pointer movement before every panel fades out; 0 keeps them. */
   uiFade: number;
   /** Show the observer craft's card (bottom left). */
@@ -159,6 +165,7 @@ export const DEFAULTS: Config = {
   still: false,
   syncBake: false,
   shot: 'limb',
+  view: 'wfi',
   probe: true,
   uiFade: 8,
   look: '',
@@ -192,6 +199,7 @@ export function loadConfig(search = location.search): Config {
     scale: num(q.get('scale'), DEFAULTS.scale, 0, 1),
     parallax: flag('parallax', DEFAULTS.parallax),
     orbit: flag('orbit', DEFAULTS.orbit),
+    view: (VIEWS.includes(q.get('view') as ViewName) ? q.get('view') : DEFAULTS.view) as ViewName,
     orbitStart: Number(q.get('phase') ?? DEFAULTS.orbitStart) || 0,
     doppler: num(q.get('doppler'), DEFAULTS.doppler, 0, 1),
     flare: num(q.get('flare'), DEFAULTS.flare, 0, 3),

@@ -2,7 +2,7 @@
   "file": "index.html",
   "type": "web",
   "title": "DeepSpaceLive",
-  "description": "Procedural cinematic space: a lensed black hole with a volumetric accretion disk, over a nebula.",
+  "description": "Procedural deep-space scenes, rendered live. First subject: a lensed black hole with a volumetric accretion disk, seen from a craft in orbit.",
   "general": {
     "properties": {
       "quality": {

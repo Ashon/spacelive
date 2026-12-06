@@ -1,10 +1,10 @@
 # DeepSpaceLive
 
-A procedural, cinematic black hole live wallpaper for the web. The picture is generated
-in shaders, with no textures or models, and the build is a single self-contained
+Procedural, cinematic deep-space scenes for the web, built as a live wallpaper. The first subject is a black hole; more imagined
+objects are meant to follow. The picture is generated in shaders, with no textures or models, and the build is a single self-contained
 `index.html` (~310 kB) that any web-wallpaper host can load.
 
-The picture is framed as what an observer craft in orbit round the hole sees. Its
+The picture is framed as what an observer craft in orbit round its subject sees. Its
 other instruments can be put on screen instead of the photograph, and a card shows
 what the craft itself measures.
 

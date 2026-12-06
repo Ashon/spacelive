@@ -1,12 +1,14 @@
-import groteskUrl from '@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2?inline';
+import groteskUrl from '@fontsource/space-grotesk/files/space-grotesk-latin-300-normal.woff2?inline';
 import { VIEWS, type ViewName } from './config';
 import type { ShotMode } from './scene/camera';
 
-/** The mark: the lensed ring over the shadow, and the near side of the disk crossing in front. */
+/**
+ * The mark: a body and the ring or orbit round it, tilted so the far half
+ * passes behind and the near half in front. It stands for whatever the page
+ * is observing, not for the black hole alone. Light strokes, to match the wordmark.
+ */
 export const MARK_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round">' +
-  '<circle cx="16" cy="14.5" r="8" stroke-width="2"/>' +
-  '<path d="M2.5 17A13.5 4.2 0 0 0 29.5 17" stroke-width="2"/></svg>';
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round"><defs><mask id="mark-far"><rect width="32" height="32" fill="#fff" stroke="none"/><circle cx="16" cy="16" r="8.5" fill="#000" stroke="none"/></mask></defs><circle cx="16" cy="16" r="7" stroke-width="1.4"/><g transform="rotate(-20 16 16)"><path mask="url(#mark-far)" d="M2 16A14 4.6 0 0 1 30 16" stroke-width="1.2"/><path d="M2 16A14 4.6 0 0 0 30 16" stroke-width="1.2"/></g></svg>';
 
 const SHOTS: ShotMode[] = ['tour', 'arc', 'limb'];
 
@@ -49,7 +51,7 @@ export class Brand {
     pickView: (view: ViewName) => void,
   ) {
     // The wordmark's face travels inside the page: wallpaper hosts run offline.
-    const face = new FontFace('Space Grotesk', `url(${groteskUrl}) format('woff2')`, { weight: '500' });
+    const face = new FontFace('Space Grotesk', `url(${groteskUrl}) format('woff2')`, { weight: '300' });
     document.fonts.add(face);
     void face.load().catch(() => undefined); // the fallback stack is close enough
 

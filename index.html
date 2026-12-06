@@ -3,27 +3,27 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>DeepSpaceLive · Black Hole Live Wallpaper</title>
-    <meta name="description" content="A procedural black hole rendered live in your browser, seen from a craft in orbit: instrument views, an observer's card and a synthesised ambience." />
+    <title>DeepSpaceLive</title>
+    <meta name="description" content="Procedural deep-space scenes rendered live in your browser and seen from an observer craft in orbit, with instrument views and a synthesised ambience. First subject: a black hole and its accretion disk." />
     <meta name="theme-color" content="#000000" />
     <link rel="canonical" href="https://deepspacelive.github.io/" />
     <!-- Link previews. The image is public/og.jpg, 1200 x 630. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="DeepSpaceLive" />
     <meta property="og:url" content="https://deepspacelive.github.io/" />
-    <meta property="og:title" content="DeepSpaceLive · a black hole, live in your browser" />
-    <meta property="og:description" content="A procedural black hole rendered live, seen from a craft in orbit: instrument views, an observer's card and a synthesised ambience." />
+    <meta property="og:title" content="DeepSpaceLive" />
+    <meta property="og:description" content="Procedural deep-space scenes rendered live and seen from an observer craft in orbit, with instrument views and a synthesised ambience. First subject: a black hole." />
     <meta property="og:image" content="https://deepspacelive.github.io/og.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="A black hole with its bright accretion disk arching over the shadow, above a deck of dust, and the DeepSpaceLive wordmark." />
+    <meta property="og:image:alt" content="A black hole with its bright accretion disk arching over the shadow, above a deck of dust, with the DeepSpaceLive mark and wordmark." />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="DeepSpaceLive · a black hole, live in your browser" />
-    <meta name="twitter:description" content="A procedural black hole rendered live, seen from a craft in orbit: instrument views, an observer's card and a synthesised ambience." />
+    <meta name="twitter:title" content="DeepSpaceLive" />
+    <meta name="twitter:description" content="Procedural deep-space scenes rendered live and seen from an observer craft in orbit, with instrument views and a synthesised ambience. First subject: a black hole." />
     <meta name="twitter:image" content="https://deepspacelive.github.io/og.jpg" />
-    <meta name="twitter:image:alt" content="A black hole with its bright accretion disk arching over the shadow, above a deck of dust, and the DeepSpaceLive wordmark." />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23edb07a' stroke-linecap='round'%3E%3Crect width='32' height='32' rx='7' fill='%230b0c0e' stroke='none'/%3E%3Ccircle cx='16' cy='14' r='7' stroke-width='3'/%3E%3Cpath d='M4.5 17.5Q16 25 27.5 17.5' stroke-width='3'/%3E%3C/svg%3E" />
+    <meta name="twitter:image:alt" content="A black hole with its bright accretion disk arching over the shadow, above a deck of dust, with the DeepSpaceLive mark and wordmark." />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23edb07a' stroke-linecap='round'%3E%3Crect width='32' height='32' rx='7' fill='%230b0c0e' stroke='none'/%3E%3Cdefs%3E%3Cmask id='f'%3E%3Crect width='32' height='32' fill='%23fff' stroke='none'/%3E%3Ccircle cx='16' cy='16' r='8.95' fill='%23000' stroke='none'/%3E%3C/mask%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='7' stroke-width='2.3'/%3E%3Cg transform='rotate(-20 16 16)'%3E%3Cpath mask='url(%23f)' d='M2 16A14 4.6 0 0 1 30 16' stroke-width='2.1'/%3E%3Cpath d='M2 16A14 4.6 0 0 0 30 16' stroke-width='2.1'/%3E%3C/g%3E%3C/svg%3E" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <style>
       html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
@@ -76,7 +76,7 @@
       .idle :is(#brand, #probe, #dock, #credit, #mark, #scale, .lil-gui.lil-root) { opacity: 0; pointer-events: none; transition: opacity 3s; }
       #brand .logo { display: flex; align-items: center; gap: 9px; color: var(--hud-accent); }
       #brand .logo svg { width: 17px; height: 17px; display: block; }
-      #brand .word { font: 500 11px/1 var(--hud-display); letter-spacing: 0.34em; text-transform: uppercase; color: var(--hud-fg); }
+      #brand .word { font: 300 11px/1 var(--hud-display); letter-spacing: 0.34em; text-transform: uppercase; color: var(--hud-fg); }
       #brand .word b { font-weight: inherit; color: var(--hud-accent); }
       #brand nav { display: flex; align-self: stretch; margin-left: 12px; padding-left: 5px; border-left: 1px solid var(--hud-line); }
       #brand nav + nav { margin-left: 5px; }
@@ -124,7 +124,7 @@
       #probe .head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; padding-bottom: 9px; border-bottom: 1px solid var(--hud-line); }
       /* Two columns: the craft and its attitude on the left, the numbers and what it senses on the right. */
       #probe .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
-      #probe .name { font: 500 10px/1 var(--hud-display); letter-spacing: 0.3em; text-transform: uppercase; }
+      #probe .name { font: 300 10px/1 var(--hud-display); letter-spacing: 0.3em; text-transform: uppercase; }
       #probe .figures { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: end; gap: 12px; margin: 0 0 10px; padding: 0 0 9px; border: solid var(--hud-line); border-width: 0 0 1px; }
       #probe figure { margin: 0; }
       #probe svg { display: block; width: 100%; height: auto; color: rgba(236, 231, 222, 0.62); }

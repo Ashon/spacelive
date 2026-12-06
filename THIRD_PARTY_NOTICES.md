@@ -61,7 +61,7 @@ SOFTWARE.
 
 ## Space Grotesk
 
-The wordmark's typeface (weight 500, Latin subset), packaged by Fontsource.
+The wordmark's typeface (weight 300, Latin subset), packaged by Fontsource.
 https://github.com/floriankarsten/space-grotesk
 
 ```

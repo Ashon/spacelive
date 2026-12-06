@@ -83,13 +83,13 @@ vec3 sky(vec3 d, vec3 cu, vec2 jx, vec2 jy, float calm) {
 const float DISK_IN = 2.8;
 const float DISK_OUT = 15.0;
 const float DISK_TEMP = 4700.0;
-const float BH_FAR = 30.0;
 const float DISK_FALL = 2.4;
 const float DOF_NEAR = 0.5;         // dust closer than this to the camera is fully out of focus
 const float DOF_FAR = 3.2;          // dust beyond this is in focus        // vertical gas profile: exp(-DISK_FALL * (y/H)^2)
-const float DISK_SPACING = 0.13;  // widest distance between volume samples
-const float DISK_LOD = 0.042;     // sample spacing per unit of distance from the camera
-const float DISK_ZSTEP = 0.2;    // height between sample levels, in slab half-thicknesses
+// DISK_SPACING (widest distance between volume samples), DISK_LOD (spacing
+// per unit of distance from the camera), DISK_ZSTEP (height between sample
+// levels, in slab half-thicknesses) and DISK_CUTOFF (transmittance at which
+// a ray is treated as blocked) come from the quality preset.
 const vec3 CORE_LIGHT = vec3(1.0, 0.84, 0.66);
 
 // Level of detail for the dust. Volume samples sit on a fixed lattice along
@@ -304,10 +304,39 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
     float r2 = dot(p, p);
     if (r2 < 1.0) { captured = true; break; }
     float r = sqrt(r2);
-    if (r > BH_FAR && dot(p, v) > 0.0) { escaped = true; break; }
 
-    // Finer steps near the photon sphere keep the photon ring crisp.
-    float dt = max(0.025, 0.085 * (r - 0.8));
+    // A ray heading outwards that can no longer meet the disk, its haze or the
+    // moon has nothing left to do but bend a little more. That last bend has a
+    // closed form in the weak field (tan(theta/2) / r, theta being the angle
+    // between the ray and the radial direction), so the march stops here
+    // instead of stepping all the way out. Most sky pixels leave on their
+    // first or second step.
+    float pv = dot(p, v);
+    if (pv > 0.0 && r > 8.0) {
+      float rxz2 = dot(p.xz, p.xz);
+      bool clearOfDisk = rxz2 > DISK_OUT * DISK_OUT * 1.05 ||
+                         (p.y * v.y >= 0.0 && abs(p.y) > 3.0 * (0.12 + 0.14 * sqrt(rxz2)));
+      vec3 toMoon = uMoonPos - p;
+      float along = dot(toMoon, v) / length(v);
+      bool clearOfMoon = along < 0.0 || dot(toMoon, toMoon) - along * along > uMoonR * uMoonR * 4.0;
+      if (clearOfDisk && clearOfMoon) {
+        vec3 ph = p / r;
+        vec3 vn = normalize(v);
+        float c = dot(ph, vn);
+        vec3 inward = c * vn - ph;               // towards the hole, perpendicular to the ray
+        float sinT = length(inward);
+        if (sinT > 1e-5) {
+          float bend = (1.0 - c) / (sinT * r);   // tan(theta/2) / r
+          v = vn * cos(bend) + (inward / sinT) * sin(bend);
+        }
+        escaped = true;
+        break;
+      }
+    }
+
+    // Finer steps near the photon sphere keep the photon ring crisp; far from
+    // the hole the path is almost straight and the steps can be twice as long.
+    float dt = max(0.025, mix(0.085, 0.16, smoothstep(4.0, 9.0, r)) * (r - 0.8));
     // Leapfrog (kick-drift-kick): second-order, so neighbouring pixels that
     // take different step counts still land on the same bent path. First-order
     // stepping showed up as stair-steps along lensed edges.
@@ -316,8 +345,10 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
     float rn2 = dot(pn, pn);
     v = vh + (-1.5 * h2 / (rn2 * rn2 * sqrt(rn2))) * pn * (0.5 * dt);
 
-    float shell = (r - 1.5) / 0.13;
-    rimGlow += exp(-shell * shell) * dt * T;
+    if (r < 2.1) {
+      float shell = (r - 1.5) / 0.13;
+      rimGlow += exp(-shell * shell) * dt * T;
+    }
 
     // Moon: clip this step where it enters the sphere.
     bool moon = false;
@@ -335,9 +366,12 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
     }
 
     if (p.y * pn.y < 0.0) order += 1.0;
-    float ra = length(p.xz);
-    float rb = length(pn.xz);
-    if (min(ra, rb) < DISK_OUT && max(ra, rb) > DISK_IN) {
+    // Squared radii for the range test; the square roots are only needed inside.
+    float ra2 = dot(p.xz, p.xz);
+    float rb2 = dot(pn.xz, pn.xz);
+    if (min(ra2, rb2) < DISK_OUT * DISK_OUT && max(ra2, rb2) > DISK_IN * DISK_IN) {
+      float ra = sqrt(ra2);
+      float rb = sqrt(rb2);
       // Clip the step to the gas slab and integrate emission/absorption inside it.
       float H = diskH(max(ra, rb)) * 1.9;
       float dy = pn.y - p.y;
@@ -382,8 +416,12 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
           // along them, so what each sample sees does not change as it turns.
           float zStop = 1e9;   // set when this span ends exactly on a height level
           if (k < DISK_MAX_SAMPLES - 1 && abs(zSlope) > 1e-4) {
-            float level = zSlope > 0.0 ? (floor(za / DISK_ZSTEP) + 1.0) * DISK_ZSTEP
-                                       : (ceil(za / DISK_ZSTEP) - 1.0) * DISK_ZSTEP;
+            // Far from the camera a crossing covers only a few pixels, so it
+            // gets every second or fourth level. Coarser sets are subsets of
+            // the fine one, which keeps the levels fixed in the disk.
+            float zStep = DISK_ZSTEP * (dcur < 4.0 ? 1.0 : (dcur < 9.0 ? 2.0 : 4.0));
+            float level = zSlope > 0.0 ? (floor(za / zStep) + 1.0) * zStep
+                                       : (ceil(za / zStep) - 1.0) * zStep;
             float dz = dcur + (level - za) / zSlope;
             if (dz < dn) { dn = max(dz, dcur); un = lodCoord(dn) - uLatticePhase; zStop = level; }
           }
@@ -421,9 +459,9 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
           dcur = dn;
           za = zb;
           ca = cb;
-          if (T < 0.012 || un >= ub) break;
+          if (T < DISK_CUTOFF || un >= ub) break;
         }
-        if (T < 0.012) { T = 0.0; escaped = true; break; }
+        if (T < DISK_CUTOFF) { T = 0.0; escaped = true; break; }
       }
 
       // Tenuous hot gas above and below the slab: a soft volumetric glow.

@@ -53,6 +53,19 @@ function currentShot(t: number, mode: ShotMode): Shot {
   return SHOTS.arc;
 }
 
+/** Where the tour is: holding `from`, or `progress` of the way to `to`. */
+export function tourPhase(t: number, mode: ShotMode): { from: ShotName; to: ShotName | null; progress: number } {
+  if (mode !== 'tour') return { from: mode, to: null, progress: 0 };
+  let u = ((t % TOUR_LENGTH) + TOUR_LENGTH) % TOUR_LENGTH;
+  for (let i = 0; i < TOUR.length; i++) {
+    if (u < TOUR[i].hold) return { from: TOUR[i].shot, to: null, progress: 0 };
+    u -= TOUR[i].hold;
+    if (u < TRAVEL) return { from: TOUR[i].shot, to: TOUR[(i + 1) % TOUR.length].shot, progress: smooth(u / TRAVEL) };
+    u -= TRAVEL;
+  }
+  return { from: 'arc', to: null, progress: 0 };
+}
+
 /**
  * Slow handheld-style drift around the current shot, plus pointer parallax.
  * Incommensurate frequencies keep the motion from visibly looping.

@@ -2,7 +2,9 @@
 
 A procedural, cinematic 3D space live wallpaper. Everything on screen is generated
 in shaders — no textures, models or runtime dependencies — and the build is a single
-self-contained `index.html` (~46 kB) that any web-wallpaper host can load.
+self-contained `index.html` (~290 kB) that any web-wallpaper host can load.
+
+Live: https://deepspacelive.github.io/
 
 - **Black hole** — photon paths integrated through a Schwarzschild field, so the
   accretion disk and the sky behind it are gravitationally lensed. The disk is a

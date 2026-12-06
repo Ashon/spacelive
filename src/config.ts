@@ -14,6 +14,14 @@ export interface QualityPreset {
   diskMaxSamples: number;
   /** Finest spacing between dust samples, right in front of the camera (world units). */
   diskNearSpacing: number;
+  /** Widest spacing between dust samples (world units). */
+  diskSpacing: number;
+  /** Sample spacing per unit of distance from the camera. */
+  diskLod: number;
+  /** Height between sample levels, in slab half-thicknesses. */
+  diskZStep: number;
+  /** Transmittance below which a ray counts as blocked and stops. */
+  diskCutoff: number;
   /** Octaves of dust detail, from cloud-sized lumps down to grit. */
   diskClumpOctaves: number;
   diskOctaves: number;
@@ -24,19 +32,19 @@ export interface QualityPreset {
 export const PRESETS: Record<QualityName, QualityPreset> = {
   low: {
     maxCanvasPx: 2.1e6, maxScenePx: 0.95e6, cubeSize: 512, nebulaSteps: 28,
-    bhSteps: 84, diskSamples: 1, diskMaxSamples: 10, diskNearSpacing: 0.07, diskClumpOctaves: 3, diskOctaves: 3, starLayers: 2, bloomMips: 5,
+    bhSteps: 84, diskSamples: 1, diskMaxSamples: 10, diskNearSpacing: 0.07, diskSpacing: 0.13, diskLod: 0.042, diskZStep: 0.2, diskCutoff: 0.03, diskClumpOctaves: 3, diskOctaves: 3, starLayers: 2, bloomMips: 5,
   },
   medium: {
     maxCanvasPx: 3.7e6, maxScenePx: 2.1e6, cubeSize: 1024, nebulaSteps: 36,
-    bhSteps: 118, diskSamples: 2, diskMaxSamples: 20, diskNearSpacing: 0.045, diskClumpOctaves: 4, diskOctaves: 4, starLayers: 3, bloomMips: 6,
+    bhSteps: 118, diskSamples: 2, diskMaxSamples: 20, diskNearSpacing: 0.045, diskSpacing: 0.13, diskLod: 0.042, diskZStep: 0.2, diskCutoff: 0.03, diskClumpOctaves: 4, diskOctaves: 4, starLayers: 3, bloomMips: 6,
   },
   high: {
     maxCanvasPx: 8.3e6, maxScenePx: 3.7e6, cubeSize: 1024, nebulaSteps: 44,
-    bhSteps: 156, diskSamples: 2, diskMaxSamples: 40, diskNearSpacing: 0.03, diskClumpOctaves: 5, diskOctaves: 4, starLayers: 3, bloomMips: 6,
+    bhSteps: 156, diskSamples: 2, diskMaxSamples: 40, diskNearSpacing: 0.03, diskSpacing: 0.13, diskLod: 0.042, diskZStep: 0.2, diskCutoff: 0.03, diskClumpOctaves: 5, diskOctaves: 4, starLayers: 3, bloomMips: 6,
   },
   ultra: {
     maxCanvasPx: 14.8e6, maxScenePx: 8.3e6, cubeSize: 2048, nebulaSteps: 56,
-    bhSteps: 224, diskSamples: 3, diskMaxSamples: 64, diskNearSpacing: 0.018, diskClumpOctaves: 6, diskOctaves: 5, starLayers: 3, bloomMips: 7,
+    bhSteps: 224, diskSamples: 3, diskMaxSamples: 64, diskNearSpacing: 0.018, diskSpacing: 0.13, diskLod: 0.042, diskZStep: 0.2, diskCutoff: 0.03, diskClumpOctaves: 6, diskOctaves: 5, starLayers: 3, bloomMips: 7,
   },
 };
 
@@ -102,11 +110,15 @@ export interface Config {
   syncBake: boolean;
   /** Camera move: a slow tour between the two framings, or hold one of them. */
   shot: 'tour' | 'arc' | 'limb';
+  /** Show the observer craft's card under the title bar. */
+  probe: boolean;
   /** Dev capture aids: aim the camera at a subject and narrow the field of view. */
   look: '' | 'hole' | 'moon';
   zoom: number;
   /** Dev: do not run by itself; a recorder steps one 60 fps frame at a time (`__spaceliveStep`). */
   capture: boolean;
+  /** Dev: per-key overrides of the quality preset, e.g. `?p_bhSteps=120`, for profiling. */
+  presetOverrides: Partial<QualityPreset>;
   /** Dev: fixed dust-lattice phase (0..1) for a `still` frame, to measure frame-to-frame variation. */
   phase: number;
 }
@@ -139,9 +151,11 @@ export const DEFAULTS: Config = {
   still: false,
   syncBake: false,
   shot: 'limb',
+  probe: true,
   look: '',
   zoom: 1,
   capture: false,
+  presetOverrides: {},
   phase: 0,
 };
 
@@ -182,6 +196,7 @@ export function loadConfig(search = location.search): Config {
     hdr: (['auto', 'on', 'off'].includes(q.get('hdr') ?? '') ? q.get('hdr') : DEFAULTS.hdr) as Config['hdr'],
     hdrPeak: num(q.get('hdrpeak'), DEFAULTS.hdrPeak, 1, 16),
     debug: flag('debug', DEFAULTS.debug),
+    probe: flag('probe', DEFAULTS.probe),
     ui: flag('ui', DEFAULTS.ui),
     time: num(q.get('t'), DEFAULTS.time, 0, 1e7),
     still: flag('still', DEFAULTS.still),
@@ -190,6 +205,11 @@ export function loadConfig(search = location.search): Config {
     look: (['hole', 'moon'].includes(q.get('look') ?? '') ? q.get('look') : '') as Config['look'],
     zoom: num(q.get('zoom'), DEFAULTS.zoom, 0.2, 40),
     capture: flag('capture', DEFAULTS.capture),
+    presetOverrides: Object.fromEntries(
+      [...q.entries()]
+        .filter(([k, v]) => k.startsWith('p_') && k.slice(2) in PRESETS.low && Number.isFinite(Number(v)))
+        .map(([k, v]) => [k.slice(2), Number(v)]),
+    ),
     phase: num(q.get('phase'), DEFAULTS.phase, 0, 1),
   };
 }

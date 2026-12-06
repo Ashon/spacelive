@@ -3,7 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>SpaceLive</title>
+    <title>SpaceLive · Black Hole Live Wallpaper</title>
+    <meta name="description" content="A procedural, cinematic black hole rendered live in the browser, with a synthesized ambience." />
+    <meta name="theme-color" content="#000000" />
+    <meta property="og:title" content="SpaceLive" />
+    <meta property="og:description" content="A procedural, cinematic black hole rendered live in the browser." />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23edb07a' stroke-linecap='round'%3E%3Ccircle cx='16' cy='14.5' r='8' fill='%23050506' stroke-width='2.4'/%3E%3Cpath d='M2.5 17A13.5 4.2 0 0 0 29.5 17' stroke-width='2.4'/%3E%3C/svg%3E" />
     <style>
       html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
       #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
@@ -15,6 +20,7 @@
         --hud-glass: rgba(9, 10, 12, 0.34);
         --hud-radius: 6px;
         --hud-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        --hud-display: "Space Grotesk", "Avenir Next", "Helvetica Neue", "Segoe UI", sans-serif;
       }
       #err { position: fixed; top: 12px; left: 12px; max-width: 60vw; font: 12px/1.5 var(--hud-mono); color: #f88; white-space: pre-wrap; pointer-events: none; }
 
@@ -27,15 +33,56 @@
       }
       #dock section + section:not([hidden]) { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hud-line); }
       #dock section[hidden] + section { margin-top: 0; padding-top: 0; border-top: 0; }
-      #dock .label { font-size: 7.5px; letter-spacing: 0.17em; text-transform: uppercase; color: var(--hud-dim); }
-      #dock .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 10px; }
-      #dock .value { margin-top: 3px; font-size: 10px; white-space: nowrap; }
-      #dock .value small { margin-left: 3px; font-size: 7.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--hud-dim); }
+      .hud .label { font-size: 7.5px; letter-spacing: 0.17em; text-transform: uppercase; color: var(--hud-dim); }
+      .hud .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 10px; }
+      .hud .value { margin-top: 3px; font-size: 10px; white-space: nowrap; }
+      .hud .value small { margin-left: 3px; font-size: 7.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--hud-dim); }
       #dock .legend { display: flex; gap: 10px; margin: 10px 0 5px; }
       #dock .legend .right { margin-left: auto; }
       #dock .legend i { display: inline-block; width: 8px; height: 1px; margin-right: 5px; vertical-align: middle; background: var(--hud-fg); }
       #dock .legend i.accent { background: var(--hud-accent); }
       #dock canvas { display: block; }
+
+      /* Title bar: mark, wordmark, then a tab per camera framing. */
+      #brand {
+        position: fixed; left: 14px; top: 14px; z-index: 2; display: flex; align-items: center; box-sizing: border-box; width: 272px; height: 34px; padding: 0 6px 0 14px;
+        border-radius: var(--hud-radius); background: var(--hud-glass);
+        backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15);
+        color: var(--hud-fg); transition: opacity 0.6s; user-select: none; -webkit-user-select: none;
+      }
+      #brand[hidden] { display: none; }
+      .idle #brand, .idle #probe { opacity: 0; pointer-events: none; }
+      #brand .logo { display: flex; align-items: center; gap: 9px; color: var(--hud-accent); }
+      #brand .logo svg { width: 17px; height: 17px; display: block; }
+      #brand .word { font: 500 11px/1 var(--hud-display); letter-spacing: 0.34em; text-transform: uppercase; color: var(--hud-fg); }
+      #brand .word b { font-weight: inherit; color: var(--hud-accent); }
+      #brand nav { display: flex; align-self: stretch; margin-left: auto; padding-left: 5px; border-left: 1px solid var(--hud-line); }
+      #brand button {
+        position: relative; margin: 0; padding: 0 9px; border: 0; background: none; cursor: pointer;
+        font: 7.5px/1 var(--hud-mono); letter-spacing: 0.17em; text-transform: uppercase; color: var(--hud-dim); transition: color 0.2s;
+      }
+      #brand button:hover, #brand button:focus-visible { color: var(--hud-fg); outline: none; }
+      #brand button[aria-pressed="true"] { color: var(--hud-fg); }
+      #brand button[aria-pressed="true"]::after { content: ""; position: absolute; left: 9px; right: 10px; bottom: 7px; height: 1px; background: var(--hud-accent); }
+
+      /* Observer card: the craft, where it holds station, and what it has on. */
+      #probe {
+        position: fixed; left: 14px; top: 56px; z-index: 2; width: 244px; padding: 11px 14px 12px; pointer-events: none;
+        border-radius: var(--hud-radius); background: var(--hud-glass); transition: opacity 0.6s;
+        backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15);
+        color: var(--hud-fg); font: 10px/1.2 var(--hud-mono); font-variant-numeric: tabular-nums;
+      }
+      #probe .head { display: flex; align-items: baseline; justify-content: space-between; }
+      #probe .name { font: 500 10px/1 var(--hud-display); letter-spacing: 0.3em; text-transform: uppercase; }
+      #probe .figures { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0; padding: 9px 0; border: solid var(--hud-line); border-width: 1px 0; }
+      #probe figure { margin: 0; }
+      #probe svg { display: block; width: 100%; height: auto; color: rgba(236, 231, 222, 0.62); }
+      #probe svg .accent { stroke: var(--hud-accent); }
+      #probe svg .sheet { fill: rgba(236, 231, 222, 0.07); }
+      #probe svg .hull { fill: rgba(236, 231, 222, 0.13); }
+      #probe svg .dot { fill: var(--hud-accent); stroke: none; }
+      #probe svg .cone { stroke: var(--hud-accent); stroke-width: 0.7; fill: var(--hud-accent); fill-opacity: 0.1; }
+      #probe figcaption { margin-top: 6px; }
 
       /* The control panel wears the same glass. Folders are .lil-gui elements
          too and restate the library's defaults, so the variables are set on
@@ -56,7 +103,9 @@
   </head>
   <body>
     <canvas id="c"></canvas>
-    <div id="dock" hidden></div>
+    <header id="brand" hidden></header>
+    <div id="probe" class="hud" hidden></div>
+    <div id="dock" class="hud" hidden></div>
     <div id="err" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

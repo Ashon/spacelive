@@ -1,7 +1,7 @@
 import { PRESETS, THEMES, resolveQuality, type Config, type QualityName, type QualityPreset } from '../config';
 import { Program } from '../gl/program';
 import { createTarget, destroyTarget, pickFormats, type HdrFormats, type Target } from '../gl/target';
-import { computeCamera } from '../scene/camera';
+import { computeCamera, type CameraState } from '../scene/camera';
 import { MOON } from '../scene/layout';
 import { DynRes } from './dynres';
 import { NebulaBaker } from './nebula';
@@ -104,7 +104,7 @@ export class Renderer {
     this.gl = gl;
 
     this.quality = resolveQuality(cfg, gl);
-    this.preset = PRESETS[this.quality];
+    this.preset = { ...PRESETS[this.quality], ...cfg.presetOverrides };
     this.formats = pickFormats(gl);
     this.timerExt = gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExt | null;
     this.hdrOutput = this.enableHdrOutput();
@@ -126,6 +126,10 @@ export class Renderer {
       DISK_OCT: p.diskOctaves,
       DISK_MAX_SAMPLES: p.diskMaxSamples,
       DISK_NEAR_SPACING: p.diskNearSpacing.toFixed(4),
+      DISK_SPACING: p.diskSpacing.toFixed(4),
+      DISK_LOD: p.diskLod.toFixed(4),
+      DISK_ZSTEP: p.diskZStep.toFixed(4),
+      DISK_CUTOFF: p.diskCutoff.toFixed(4),
       DISK_CLUMP_OCT: p.diskClumpOctaves,
       NOISE_INV_PERIOD: (1 / NOISE_PERIOD).toFixed(6),
       STAR_LAYERS: p.starLayers,
@@ -165,6 +169,9 @@ export class Renderer {
   private budgetMs(): number {
     return 1000 / (this.cfg.fps > 0 ? Math.min(this.cfg.fps, 60) : 60);
   }
+
+  /** The camera of the last rendered frame. */
+  camera: CameraState | null = null;
 
   get stats(): Stats {
     return {
@@ -290,7 +297,7 @@ export class Renderer {
     const j = JITTER[this.frame % JITTER.length];
     const jitter = [j[0] * temporal, j[1] * temporal];
     const phase = still ? this.cfg.phase : LATTICE_PHASE[this.frame % LATTICE_PHASE.length] * temporal;
-    const cam = computeCamera(time, pointerX, pointerY, this.canvas.width / this.canvas.height, this.cfg.shot, this.cfg.look, this.cfg.zoom);
+    const cam = (this.camera = computeCamera(time, pointerX, pointerY, this.canvas.width / this.canvas.height, this.cfg.shot, this.cfg.look, this.cfg.zoom));
 
     // --- scene (HDR, scaled resolution)
     this.scene
@@ -388,6 +395,15 @@ export class Renderer {
       this.pendingQuery = this.activeQuery;
       this.activeQuery = null;
     }
+  }
+
+  /** Blocks until the GPU has finished everything issued so far (profiling only). */
+  finish(): void {
+    // gl.finish() does not wait in Chrome (commands are queued to another
+    // process); reading a pixel back does.
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
 
   dispose(): void {

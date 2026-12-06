@@ -2,6 +2,8 @@ import { loadConfig, THEMES, type Config } from './config';
 import { Renderer } from './render/renderer';
 import { Ambience } from './audio/ambience';
 import { Scopes } from './audio/scopes';
+import { Brand } from './brand';
+import { Probe } from './probe';
 import { Telemetry } from './telemetry';
 import { createControls } from './ui';
 
@@ -87,6 +89,8 @@ function tick(elapsed: number): void {
   if (cfg.scopes && cfg.sound && panelsShown) scopes.draw(ambience, dt);
 
   if (cfg.debug && panelsShown) telemetry.update(elapsed, renderer.stats, ambience.status());
+  brand?.sync(cfg.shot);
+  if (probe && cfg.probe && panelsShown && renderer.camera) probe.update(elapsed, renderer.camera, canvas.width / canvas.height, simTime, cfg.shot);
 }
 
 window.addEventListener('resize', resize);
@@ -182,8 +186,11 @@ document.documentElement.style.setProperty('--hud-accent', `rgb(${hudAccent.map(
 const telemetry = new Telemetry(document.getElementById('dock') as HTMLDivElement);
 const scopes = new Scopes(hudAccent, telemetry.audioHost);
 let panelsShown = true;
+let brand: Brand | null = null;
+let probe: Probe | null = null;
 const syncSound = (): void => {
   telemetry.setVisible(cfg.debug && panelsShown, cfg.scopes && cfg.sound && panelsShown);
+  probe?.setVisible(cfg.probe && panelsShown);
   ambience.setVolume(cfg.volume);
   ambience.setEnabled(cfg.sound);
   ambience.setHeld(paused || document.hidden);
@@ -193,13 +200,33 @@ document.addEventListener('visibilitychange', syncSound);
 build();
 syncSound();
 if (cfg.ui) {
-  // H hides the control panel and the audio panel together.
-  // H hides the control panel and the audio panel together.
-  createControls(cfg, build, syncSound, (visible) => {
+  // H hides the title bar, the control panel and the audio panel together.
+  const gui = createControls(cfg, build, syncSound, (visible) => {
     panelsShown = visible;
+    brand?.setVisible(visible);
     syncSound();
   });
+  probe = new Probe(document.getElementById('probe') as HTMLElement);
+  probe.setVisible(cfg.probe);
+  brand = new Brand(document.getElementById('brand') as HTMLElement, (shot) => {
+    cfg.shot = shot;
+    gui.controllersRecursive().forEach((c) => c.updateDisplay());
+  });
 }
+// For the profiling scripts: read the renderer's stats from outside.
+if (import.meta.env.DEV) {
+  const dev = window as unknown as Record<string, unknown>;
+  dev.__spaceliveStats = () => renderer?.stats;
+  // Renders `n` frames back to back and returns the wall-clock milliseconds per frame.
+  dev.__spaceliveBench = (n: number) => {
+    renderer?.finish();
+    const t0 = performance.now();
+    for (let i = 0; i < n; i++) tick(1000 / 60);
+    renderer?.finish();
+    return (performance.now() - t0) / n;
+  };
+}
+
 if (cfg.capture) {
   // Offline capture: nothing runs by itself. A recorder calls this once per
   // output frame, so the clip is exactly 60 fps however long a frame takes.

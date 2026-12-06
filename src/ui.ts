@@ -5,7 +5,7 @@ import { DEFAULTS, THEMES, type Config } from './config';
 const PARAM: Partial<Record<keyof Config, string>> = {
   quality: 'quality', theme: 'theme', seed: 'seed', shot: 'shot', fps: 'fps', exposure: 'exposure',
   speed: 'speed', doppler: 'doppler', flare: 'flare', horizonGlow: 'glow', shadowHold: 'shadow',
-  sound: 'sound', scopes: 'scopes', volume: 'volume', dof: 'dof', grain: 'grain', chroma: 'chroma', dustDetail: 'dust', hdr: 'hdr', hdrPeak: 'hdrpeak', parallax: 'parallax', debug: 'debug',
+  sound: 'sound', scopes: 'scopes', volume: 'volume', dof: 'dof', grain: 'grain', chroma: 'chroma', dustDetail: 'dust', hdr: 'hdr', hdrPeak: 'hdrpeak', parallax: 'parallax', debug: 'debug', probe: 'probe',
 };
 
 /** Builds a shareable URL holding every setting that differs from its default. */
@@ -31,13 +31,14 @@ export function createControls(
   soundChanged: () => void,
   panelToggled: (visible: boolean) => void,
 ): GUI {
-  const gui = new GUI({ title: 'SpaceLive' });
+  const gui = new GUI({ title: 'Controls' });
   Object.assign(gui.domElement.style, { right: '12px', left: 'auto', top: '12px' });
 
   const camera = gui.addFolder('Camera');
   camera.add(cfg, 'shot', ['tour', 'arc', 'limb']).name('shot');
   camera.add(cfg, 'speed', 0, 5, 0.05).name('animation speed');
   camera.add(cfg, 'parallax').name('pointer parallax');
+  camera.add(cfg, 'probe').name('observer card').onChange(soundChanged);
 
   const disk = gui.addFolder('Black hole');
   disk.add(cfg, 'doppler', 0, 1, 0.01).name('doppler asymmetry');

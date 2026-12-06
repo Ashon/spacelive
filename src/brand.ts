@@ -22,12 +22,12 @@ const SCALES: Record<Exclude<ViewName, 'wfi'>, { title: string; ticks: [string, 
   tir: {
     title: 'TIR · temperature seen',
     ticks: ['1500 K', '4000 K', '6500 K'],
-    note: "The gas's own heat. The outer dust is nearly as bright as the core, and the shadows of the visible picture are gone.",
+    note: "The gas's own heat. The outer gas is nearly as bright as the core, and the shadows of the visible picture are gone.",
   },
   xrm: {
     title: 'XRM · iron line energy',
     ticks: ['4.5 keV', '6.4 keV', '8.3 keV'],
-    note: 'The corona hugging the hole, and the inner gas it lights. X-rays pass through the dust. Hawking radiation is not in this picture: this hole glows at about 6 × 10⁻¹⁶ K, in waves longer than its own width, far beyond any detector.',
+    note: 'The corona hugging the hole, and the inner gas it lights. X-rays pass through gas that stops visible light. Hawking radiation is not in this picture: this hole glows at about 6 × 10⁻¹⁶ K, in waves longer than its own width, far beyond any detector.',
   },
 };
 

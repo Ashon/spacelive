@@ -48,13 +48,13 @@ export function createControls(
   disk.add(cfg, 'doppler', 0, 1, 0.01).name('doppler asymmetry');
   disk.add(cfg, 'amber', 0, 1, 0.01).name('amber tint (art)');
   disk.add(cfg, 'horizonGlow', 0, 5, 0.05).name('rim glow');
-  disk.add(cfg, 'dustDetail', 0.3, 2, 0.01).name('dust smoothing');
+  disk.add(cfg, 'dustDetail', 0.3, 2, 0.01).name('gas detail smoothing');
 
   const lens = gui.addFolder('Lens');
   lens.add(cfg, 'exposure', 0.2, 4, 0.01);
   lens.add(cfg, 'flare', 0, 3, 0.01).name('flare');
   lens.add(cfg, 'shadowHold', 0, 1, 0.01).name('keep flare off shadow');
-  lens.add(cfg, 'dof', 0, 3, 0.01).name('near-dust blur');
+  lens.add(cfg, 'dof', 0, 3, 0.01).name('near-gas blur');
   lens.add(cfg, 'grain', 0, 3, 0.01).name('film grain');
   lens.add(cfg, 'chroma', 0, 4, 0.01).name('chromatic aberration');
   lens.add(cfg, 'hdrPeak', 1, 16, 0.1).name('HDR peak');

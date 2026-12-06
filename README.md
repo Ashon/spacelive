@@ -12,7 +12,7 @@ Live: https://deepspacelive.github.io/
 
 - **Black hole** — photon paths integrated through a Schwarzschild field, so the
   accretion disk and the sky behind it are gravitationally lensed. The disk is a
-  volumetric slab: hot inner gas that glows, and outer dust that is lit by that core,
+  volumetric slab of gas: the hot inner part glows, and the rest is lit by that core,
   with billowing clumps that catch the light and shadow each other. Doppler beaming,
   gravitational redshift, spiral density waves, and a star in orbit round the hole,
   found along the same bent rays so that it is lensed like everything else. A small
@@ -56,21 +56,23 @@ Set through the host's property panel or the query string, e.g. `index.html?qual
 | `stars` | `0.03` | How much of the stars' light shows; `1` is a long-exposure sky. The default leaves a few faint points |
 | `fps` | `70` | Frame cap; `0` follows the display |
 | `exposure` | `3.67` | Overall brightness |
-| `speed` | `0.05` | Animation speed multiplier (the dust's drift and the tour); the orbits run on the real clock regardless |
+| `speed` | `0.05` | Animation speed multiplier (the gas's drift and the tour); the orbits run on the real clock regardless |
 | `scale` | `0` | Fixed scene render scale (0–1]; `0` = dynamic resolution |
 | `shot` | `limb` | Whose picture is shown: `arc` / `limb` are the two craft on circular orbits; `tour` is the third, which swings between them |
 | `view` | `wfi` | Which instrument: `wfi` photograph, `spm` line-shift map, `tir` temperature map, `xrm` X-ray map |
 | `orbit` | `1` | The sky turns as the craft goes round its orbit, in real time, and the other craft shows in the `limb` picture when it is in frame; `0` holds the sky still |
 | `planet` | `1` | Cinder, the small rocky body that shares SLV-2's orbit, shown in the `limb` picture |
 | `parallax` | `0` | Camera reacts to the pointer |
-| `doppler` | `0.67` | Doppler/redshift asymmetry of the disk: `0` = film look (symmetric), `1` = fully physical |
+| `doppler` | `1` | Doppler/redshift asymmetry of the disk: `0` = film look (symmetric), `1` = fully physical |
+| `amber` | `0` | Reddening of the lit gas, as dust would add. Dust cannot survive this close in, so `0` is physical; `1` is the amber look of v0.1.0 |
+| `motion` | `1` | What the craft's own orbital speed does to the view: everything is squeezed towards its direction of travel, and brightened and blued ahead, dimmed and reddened behind; `0` treats the craft as standing still |
 | `flare` | `0.9` | Lens flare strength (veiling glow, anamorphic streak, ghosts); `0` disables |
 | `glow` | `0.45` | Faint cold rim at the photon sphere (artistic, not physical); `0` disables |
 | `shadow` | `0.07` | Lens flare kept out of the hole's shadow: `0` = physical lens, `1` = pure black |
-| `dust` | `0.41` | Dust detail filter: lower is crisper but shimmers in motion, higher is smoother and steadier |
+| `dust` | `0.41` | Detail filter for the gas: lower is crisper but shimmers in motion, higher is smoother and steadier |
 | `grain` | `2.34` | Film grain strength; `0` disables |
 | `chroma` | `2.68` | Chromatic aberration (colour fringing towards the frame edges); `0` disables |
-| `dof` | `0` | Depth-of-field blur on dust right in front of the camera; `0` disables |
+| `dof` | `0` | Depth-of-field blur on gas right in front of the camera; `0` disables |
 | `sound` | `1` | Background ambience (starts after the first click or key press, as browsers require) |
 | `scopes` | `1` | Spectrum and stereo phase scope of the ambience, on the observer card |
 | `volume` | `0.6` | Ambience volume, 0–1 |
@@ -124,14 +126,16 @@ sky turns behind the picture at that rate, 4 to 5 degrees an hour. Everyone who 
 the page sees the craft in the same places. SLV-1 gains on SLV-2 by about 1.4 degrees
 an hour, lapping it every eleven days: it is in SLV-2's frame for about four of them.
 
-What is simplified: the dust keeps a motion tuned by eye and sped up (dust on the
-craft's own orbit should look nearly still), the tour's swing between the two framings
-is a camera move a few minutes long rather than SLV-3's days-long orbit, and
-aberration from the orbital speed is left out.
+What is simplified: the gas keeps a motion tuned by eye and sped up, turning as one
+body (gas on the craft's own orbit should look nearly still, and the inner gas should
+run ahead of the outer), the tour's swing between the two framings
+is a camera move a few minutes long rather than SLV-3's days-long orbit, and the
+picture shows everything where it is now, not where it was when its light left
+(light takes about eight hours to cross the disk). The hole does not spin.
 
 ### How bright the sky is
 
-The exposure is set for the dust deck, which is lit by the inner disk. Against that,
+The exposure is set for the gas deck, which is lit by the inner disk. Against that,
 almost nothing else in the sky registers, and the defaults follow the arithmetic
 rather than the look:
 
@@ -168,6 +172,22 @@ rather than the look:
 
 Both options go up to 1 for a sky that looks like space rather than like a photograph.
 
+### What the picture gets right, and what it does not
+
+Computed: the bending of every ray; the Doppler and gravitational shift of the gas
+and of the star, at the speeds general relativity gives; what the craft's own speed
+does to the view; one temperature law for the disk (6000 K at the inner edge, the
+last stable orbit at 3 radii, falling as `r^-3/4`); orbits and clocks in real time.
+
+Assumed: the hole's mass, and that it does not spin; the inner temperature, which
+makes this a nearly starved hole (one this heavy and well fed would run near
+100 000 K); a thin flat disk, where so starved a hole would more likely have a
+puffed-up haze; the corona.
+
+Art: the gas's billows, lanes and drift; the cold rim at the photon sphere (`glow`);
+bloom, flare, chromatic aberration and grain. Setting `amber=1&doppler=0.67&motion=0`
+gives the earlier, more film-like look, tagged `v0.1.0`.
+
 ## Instrument views
 
 The second group of tabs in the title bar chooses whose picture is on screen. The
@@ -177,9 +197,9 @@ lens effects; a key under the title bar explains the colours.
 | View | Shows | Physics |
 | --- | --- | --- |
 | `wfi` | The photograph | Visible light, with the film look |
-| `spm` | How far a spectral line has moved | Blue where gas approaches, red where it leaves, and red everywhere close in, where light loses energy climbing away. Blocked by dust as the photograph is |
-| `tir` | The gas's own temperature | A thin disk cools outwards as `r^-3/4`. Brightness is proportional to temperature at these wavelengths, so the outer dust is nearly as bright as the core, and heat radiation sees about six times deeper into the dust |
-| `xrm` | The energy of the iron line | The corona hugging the hole, and its light reflected off the innermost gas (about `r^-3`). X-rays go about nine times deeper; the dense mid-plane still blocks |
+| `spm` | How far a spectral line has moved | Blue where gas approaches, red where it leaves, and red everywhere close in, where light loses energy climbing away. Blocked by the gas as the photograph is |
+| `tir` | The gas's own temperature | A thin disk cools outwards as `r^-3/4`. Brightness is proportional to temperature at these wavelengths, so the outer gas is nearly as bright as the core, and heat radiation sees about six times deeper into it |
+| `xrm` | The energy of the iron line | The corona, a compact cloud of very hot gas over the inner disk, and its light reflected off the innermost gas (about `r^-3`). X-rays go about nine times deeper; the dense mid-plane still blocks |
 
 Hawking radiation is not shown in any of them: for a hole this heavy it is about
 6 × 10⁻¹⁶ K, at wavelengths longer than the hole is wide. The inner temperature
@@ -236,7 +256,7 @@ does not need Loopromeda. The project file also opens in Loopromeda itself.
   needs a single fetch along the lensed ray.
 - **Work follows the ray.** Integration steps grow with distance from the hole, the
   disk is only sampled where a step actually crosses its slab, and a ray stops as
-  soon as the dust in front of it is opaque.
+  soon as the gas in front of it is opaque.
 - **Dynamic resolution.** The scene pass scales along a fixed ladder to hold the
   frame budget (GPU timer queries when available, missed-frame detection otherwise),
   while post-processing and grain stay at display resolution.

@@ -362,6 +362,7 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
   bool escaped = false;
   float haze = 0.0;
   float rimGlow = 0.0;
+  float corona = 0.0;   // X-ray view only: hot gas over the inner disk
   float order = 0.0;   // times the ray has crossed the disk plane
   float travel = 0.0;   // path length from the camera
   float starSeen = 0.0; // the orbiting star's light along this ray: core plus skirt
@@ -414,6 +415,14 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
     if (r < 2.1) {
       float shell = (r - 1.5) / 0.13;
       rimGlow += exp(-shell * shell) * dt * T;
+    }
+    // The corona: a compact cloud of very hot gas sitting over the inner
+    // disk, a few radii across and thickest off the plane. It is what lights
+    // the inner gas in X-rays. Only the X-ray monitor sees it.
+    if (uView == 3 && r < 6.5) {
+      float high = abs(p.y) / r;
+      float reach = (r - 2.6) / 1.5;
+      corona += exp(-reach * reach) * (0.35 + 0.65 * high) * dt * T;
     }
 
     // The star is far too small to resolve: about 0.4 of a pixel across. It
@@ -549,9 +558,8 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
   // Artistic licence: a faint cold shell at the photon sphere. Rays grazing it
   // travel furthest through it, so it gathers into a thin rim around the shadow.
   if (uView == 0) col += vec3(0.42, 0.60, 1.0) * rimGlow * uHorizonGlow * 0.016;
-  // In X-rays that same shell is the corona itself: hot gas hugging the hole,
-  // its light wrapped round the shadow by the hole's gravity.
-  if (uView == 3) col += vec3(0.55, 0.85, 1.0) * rimGlow * 0.07;
+  // In X-rays the picture has a corona instead: see where it is gathered above.
+  if (uView == 3) col += vec3(0.55, 0.85, 1.0) * corona * 0.05;
   // A ray still circling when the step budget runs out is at the photon
   // sphere. Treating it as captured keeps the shadow's edge clean; letting it
   // sample the sky scattered bright specks along the photon ring.

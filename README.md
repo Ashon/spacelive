@@ -12,11 +12,13 @@ Live: https://deepspacelive.github.io/
 
 - **Black hole** — photon paths integrated through a Schwarzschild field, so the
   accretion disk and the sky behind it are gravitationally lensed. The disk is a
-  volumetric slab of gas: the hot inner part glows, and the rest is lit by that core,
-  with billowing clumps that catch the light and shadow each other. Doppler beaming,
-  gravitational redshift, spiral density waves, and a star in orbit round the hole,
-  found along the same bent rays so that it is lensed like everything else. A small
-  glowing rock, Cinder, shares the outer craft's orbit.
+  thin volumetric sheet of gas: the hot inner part glows, and the rest is lit by that
+  core, its clumps catching the light and shadowing each other, blended part of the way
+  towards the sheared turbulence such a disk should really show (`streaks`). Seen from
+  outside and level with it, it is a line across the hole. Doppler beaming,
+  gravitational redshift, spiral density waves, and a star, Vesper, in orbit round the hole,
+  found along the same bent rays so that it is lensed like everything else. Twice an
+  orbit it goes through the disk, and the gas it strikes flares.
 - **Volumetric nebula** — ray-marched with self-shadowed in-scattering and dust absorption.
 - **Film post chain** — HDR, multi-scale bloom, anamorphic streak, chromatic
   aberration, vignette, ACES tonemap, grain.
@@ -58,18 +60,20 @@ Set through the host's property panel or the query string, e.g. `index.html?qual
 | `exposure` | `3.67` | Overall brightness |
 | `speed` | `0.05` | Animation speed multiplier (the gas's drift); the orbits run on the real clock regardless |
 | `scale` | `0` | Fixed scene render scale (0–1]; `0` = dynamic resolution |
-| `shot` | `limb` | Whose picture is shown: `arc` or `limb`, the two craft on circular orbits |
+| `shot` | `limb` | Whose picture is shown: `arc` or `limb`, the two craft low over the disk, `wide`, the one far outside and above it that sees the whole disk, or `edge`, the one outside and level with it that sees it edge-on, with the far side bent up over the hole and the underside bent up from below |
 | `view` | `wfi` | Which instrument: `wfi` photograph, `spm` line-shift map, `tir` temperature map, `xrm` X-ray map |
 | `orbit` | `1` | The sky turns as the craft goes round its orbit, in real time, and the other craft shows in the `limb` picture when it is in frame; `0` holds the sky still |
-| `planet` | `1` | Cinder, the small rocky body that shares SLV-2's orbit, shown in the `limb` picture |
+| `ahead` | `0` | Hours to look ahead of the real clock (negative looks back): every orbit moves with it. `shot=edge&ahead=94` is SLV-4 in the disk's plane; `view=xrm&ahead=<n>` set just after one of Vesper's passages shows the flare |
 | `parallax` | `0` | Camera reacts to the pointer |
 | `doppler` | `1` | Doppler/redshift asymmetry of the disk: `0` = film look (symmetric), `1` = fully physical |
-| `amber` | `0` | Reddening of the lit gas, as dust would add. Dust cannot survive this close in, so `0` is physical; `1` is the amber look of v0.1.0 |
+| `amber` | `0` | Extra reddening of the lit gas, as dust would add. Dust cannot survive this close in, so `0` is physical: the gas already shows the colour of its own temperature, near white at the inner edge and a deep orange at the rim; `1` is the amber look of v0.1.0 |
+| `streaks` | `0.7` | The gas's texture. `0` is billowing clouds lit by the core and casting shadows. That is how dust clouds look, not how this gas would, but the shadows are what give the deck its scale. `1` is closer to what such a disk should show: turbulence sheared into fine streaks along the orbit, eddies the size of the disk's thickness drawn out along it, which slide past each other because the inner gas goes round faster, a surface that rises and falls by about a third, and brightness that follows density and temperature, with no shadows. In between blends the two; the default was set by eye for the thin disk: mostly streaks and eddies, with enough of the clumps and their shadows left for relief |
+| `thick` | `0.15` | The disk's thickness, against the billowing deck the picture was first composed with (`1`, about 1.6% of the radius). Gas at a few thousand kelvin cannot hold itself up that far: its own pressure supports about a ten-thousandth of the radius, a sheet thinner in proportion than paper. Lower is thinner and also faster to draw |
 | `motion` | `1` | What the craft's own orbital speed does to the view: everything is squeezed towards its direction of travel, and brightened and blued ahead, dimmed and reddened behind; `0` treats the craft as standing still |
 | `flare` | `0.9` | Lens flare strength (veiling glow, anamorphic streak, ghosts); `0` disables |
 | `glow` | `0.45` | Faint cold rim at the photon sphere (artistic, not physical); `0` disables |
 | `shadow` | `0.07` | Lens flare kept out of the hole's shadow: `0` = physical lens, `1` = pure black |
-| `dust` | `0.41` | Detail filter for the gas: lower is crisper but shimmers in motion, higher is smoother and steadier |
+| `dust` | `0.37` | Detail filter for the gas: lower is crisper but shimmers in motion, higher is smoother and steadier |
 | `grain` | `2.34` | Film grain strength; `0` disables |
 | `chroma` | `2.68` | Chromatic aberration (colour fringing towards the frame edges); `0` disables |
 | `dof` | `0` | Depth-of-field blur on gas right in front of the camera; `0` disables |
@@ -91,18 +95,23 @@ quality preset (for example `p_bhSteps=60`).
 
 ## The observer craft
 
-The camera is the imager of a craft called Kestrel. Two of them fly:
+The camera is the imager of a craft called Kestrel. Two of them fly, SLV-1 and SLV-2.
+Two more, further out, are worked out but not offered in the title bar yet; they are
+reached with `shot=wide` and `shot=edge`:
 
 | Craft | Orbit | Tab |
 | --- | --- | --- |
 | SLV-1 | Circular, 9.6 Schwarzschild radii out | `arc` |
 | SLV-2 | Circular, 11.8 radii out, a little more inclined | `limb` |
+| SLV-3 | Circular, 34.8 radii out, well outside the disk and 12° above it: the whole disk in one frame. One orbit takes twenty days | `wide` |
+| SLV-4 | Circular, 30.2 radii out, outside the disk and only 1° above it: the disk edge-on, with its lensed far side above and underside below. One orbit takes seventeen days | `edge` |
 
 They orbit because nothing could hover at this range: holding still ten radii from
 even a very heavy hole takes over a hundred g. The picture is drawn in the craft's own
 co-moving frame, so the hole and the disk keep their place and the sky turns slowly
 behind them. From SLV-2, SLV-1 shows as a glint on the inner orbit with a marker that
-follows it when it is in frame.
+follows it when it is in frame. The star, Vesper, carries a marker with its name
+in either craft's picture whenever it is above the disk and clear of the hole.
 
 The card along the bottom left reads everything off the camera and the scene:
 
@@ -128,7 +137,7 @@ an hour, lapping it every eleven days: it is in SLV-2's frame for about four of 
 
 What is simplified: the gas keeps a motion tuned by eye and sped up, turning as one
 body (gas on the craft's own orbit should look nearly still, and the inner gas should
-run ahead of the outer), and the
+run ahead of the outer; with `streaks=1` its eddies do). The
 picture shows everything where it is now, not where it was when its light left
 (light takes about eight hours to cross the disk). The hole does not spin.
 
@@ -148,7 +157,7 @@ rather than the look:
   so that a few more points show and the turning of the sky can be seen.
 - **Nebula.** A bright emission nebula has a surface brightness around 10⁻⁵ W/m²/sr,
   ten orders of magnitude below the deck. `nebula` defaults to 0.
-- **The orbiting star.** A star like the sun survives 6.8 radii out (the hole would
+- **Vesper, the orbiting star.** A star like the sun survives 6.8 radii out (the hole would
   only pull one apart inside about 1.1), but at this hole's size it is 0.4 of a pixel
   across: a point. It shines by itself, so in that one pixel it outshines the deck
   about a hundredfold; the picture carries a tenth of that. It goes round in about 43
@@ -157,13 +166,24 @@ rather than the look:
   of each orbit it is under the disk and hidden. Nothing with a visible disc of its
   own could be there: a body that large would be torn apart unless it weighed
   hundreds of suns.
-- **Cinder, the co-orbiting rock.** A body a few hundred kilometres across on almost
-  the same orbit as SLV-2, about seventy of its own radii away, so that it shows a
-  disc under a degree wide. It is not in orbit round the craft: this close to the
-  hole a body only holds on to things within ten to twelve of its radii, and from
-  there it would fill a third of the frame. It gets about seven hundred times the
-  light a planet gets from the sun, so its lit side runs near 2000 K and its night
-  side glows a dull red.
+- **Its passage through the disk.** An orbit tilted to the disk goes through it twice a
+  turn, here every 21 hours, at tens of thousands of kilometres a second. A star is
+  heavy enough to come out the other side; the gas it strikes is shock-heated and
+  flares, brightest in X-rays, then fades over an hour or two as the patch spreads and
+  is carried round. Repeating X-ray outbursts seen from the centres of some galaxies
+  are thought to be this. The size, brightness and lifetime of the patch here are set
+  by eye.
+- **Which craft could really be there.** An orbit lies in a plane through the hole, so
+  anything above the disk now is below it half an orbit later. SLV-3 and SLV-4 are
+  outside the disk's rim and go through its plane in empty space: their pictures swing
+  from above the disk to below it and back, and the card counts down to the next
+  crossing. SLV-1 and SLV-2 fly low over the disk inside its rim, and could only cross
+  through the gas, at about five thousand kilometres a second: an opaque disk is tens
+  of kilograms of gas over every square metre, and that much at that speed is tens of
+  kilotons of TNT per square metre. Nothing built survives it, and no thrust could
+  hold a craft above the disk instead (it takes nine gravities). Those two are held at
+  the top of their orbits, as art: they are where the best pictures are. For the same
+  reason there is no rock or planet in the system; an earlier version had one.
 - **The other craft.** Its glint is the one thing deliberately brighter than it
   should be: disk light off a fourteen-metre sheet two astronomical units away would
   be around magnitude 22. It is shown as a small star, about as bright as the
@@ -183,9 +203,15 @@ makes this a nearly starved hole (one this heavy and well fed would run near
 100 000 K); a thin flat disk, where so starved a hole would more likely have a
 puffed-up haze; the corona.
 
-Art: the gas's billows, lanes and drift; the cold rim at the photon sphere (`glow`);
-bloom, flare, chromatic aberration and grain. Setting `amber=1&doppler=0.67&motion=0`
-gives the earlier, more film-like look, tagged `v0.1.0`.
+Art: the gas's clumps, lanes and drift, and what is left of its thickness (`thick`):
+at the default it stands a quarter of a percent of its radius high, still some twenty
+times what cool gas could hold up. Real gas this hot would show sheared streaks
+and thickness-sized eddies, a few tens of percent apart in brightness, with no shadows;
+`streaks=1` draws that, from noise and not from a simulation. The default sits between
+the two, because the billows' shadows are what make the deck read as vast. Also art: the cold
+rim at the photon sphere (`glow`); bloom, flare, chromatic aberration and grain.
+Setting `thick=1&streaks=0&amber=1&doppler=0.67&motion=0&dust=0.41` gives the earlier, more film-like
+look, tagged `v0.1.0`.
 
 ## Instrument views
 
@@ -235,7 +261,9 @@ to it; no recorded audio is included.
 
 The tone follows the craft. On the inner orbit the gas is denser and the field
 stronger, so the sound is a little brighter and louder (highs +5 dB, lows −3 dB, level
-+1.5 dB). This tilts the spectrum and does not shift
++1.5 dB). On the wide orbit, far outside the disk, the gas is many times thinner and
+the field weaker, so it is markedly quieter with the top rolled off (highs −10 dB,
+lows +2.5 dB, level −7 dB). This tilts the spectrum and does not shift
 the pitch, because the engine plays a session prepared ahead of time.
 
 ```sh
@@ -291,7 +319,7 @@ src/scene/               camera, framings and the orbit model
 src/shaders/             GLSL (scene, nebula bake, bloom, streak, fringe, composite)
 src/audio/               ambience player, scopes and the bundled synth engine
 src/brand.ts             title bar: craft and instrument tabs, map key
-src/probe.ts             observer card and the marker on the other craft
+src/probe.ts             observer card and the markers on the other craft and the star
 src/telemetry.ts         stats panel
 src/ui.ts                control panel
 src/dossier.ts           the craft's design notes, opened from the observer card

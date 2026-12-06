@@ -72,8 +72,8 @@
       }
       #brand[hidden] { display: none; }
       /* Panels fade out slowly when the pointer rests and come back quickly when it moves. */
-      #brand, #probe, #dock, #credit, #mark, #scale, .lil-gui.lil-root { transition: opacity 0.4s; }
-      .idle :is(#brand, #probe, #dock, #credit, #mark, #scale, .lil-gui.lil-root) { opacity: 0; pointer-events: none; transition: opacity 3s; }
+      #brand, #probe, #dock, #credit, .mark, #scale, .lil-gui.lil-root { transition: opacity 0.4s; }
+      .idle :is(#brand, #probe, #dock, #credit, .mark, #scale, .lil-gui.lil-root) { opacity: 0; pointer-events: none; transition: opacity 3s; }
       #brand .logo { display: flex; align-items: center; gap: 9px; color: var(--hud-accent); }
       #brand .logo svg { width: 17px; height: 17px; display: block; }
       #brand .word { font: 300 11px/1 var(--hud-display); letter-spacing: 0.34em; text-transform: uppercase; color: var(--hud-fg); }
@@ -210,11 +210,13 @@
       }
 
       /* Marker on the other craft: corner brackets on the glint, its name and range beside it. */
-      #mark { position: fixed; left: 0; top: 0; z-index: 1; pointer-events: none; color: var(--hud-accent); }
-      #mark[hidden] { display: none; }
-      #mark svg { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; }
-      #mark .label { position: absolute; left: 16px; top: -4px; white-space: nowrap; font: 7.5px/1 var(--hud-mono); letter-spacing: 0.17em; text-transform: uppercase; color: var(--hud-fg); }
-      #mark b { font-weight: inherit; color: var(--hud-dim); }
+      .mark { position: fixed; left: 0; top: 0; z-index: 1; pointer-events: none; color: var(--hud-accent); }
+      .mark[hidden] { display: none; }
+      /* The name sits over the picture, often over the bright disk, so it gets a faint dark plate. */
+      .mark svg { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; }
+      .mark .label { position: absolute; left: 16px; top: -8px; padding: 4px 6px 4px 7px; white-space: nowrap; border-radius: 3px; background: rgba(9, 10, 12, 0.36); font: 7.5px/1 var(--hud-mono); letter-spacing: 0.17em; text-transform: uppercase; color: var(--hud-fg); }
+      .mark b { font-weight: inherit; color: rgba(236, 231, 222, 0.6); }
+      .mark b:empty { display: none; }
 
       /* The control panel wears the same glass. Folders are .lil-gui elements
          too and restate the library's defaults, so the variables are set on

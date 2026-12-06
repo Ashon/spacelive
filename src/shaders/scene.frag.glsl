@@ -17,7 +17,8 @@ uniform vec3 uStarPos;    // the orbiting star, in this frame
 uniform vec3 uStarColor;  // how it shows to this instrument
 uniform float uStarReach; // rays passing further off than this cannot touch it
 uniform int uView;         // which instrument's picture: 0 imager, 1 line-shift map, 2 thermal, 3 X-ray
-uniform vec4 uRock;        // the co-orbiting body: direction from the camera, and its angular radius (0 = none)
+uniform vec4 uFlash;       // where the star last went through the disk (xyz), and how hot the gas it struck still is (0..1)
+uniform float uFlashSize;  // how far that heat has spread, in radii
 uniform vec3 uCraftDir;    // direction to the other craft, from the camera
 uniform vec3 uCraftColor;  // how it shows to this instrument; black when it does not
 uniform vec2 uSkyTurn;    // cos, sin of how far the craft has gone round its orbit
@@ -26,7 +27,9 @@ uniform float uStars;     // and how much of the stars' light
 uniform float uSkyGain;   // per-shot sky exposure: tight shots stop down for the disk
 uniform float uDoppler;   // 0 = film look (no approaching/receding asymmetry), 1 = physical
 uniform vec3 uCraftVel;   // the camera craft's own velocity as a fraction of c; zero = treat it as standing still
-uniform float uAmber;     // 0 = gas scatters all colours alike (physical), 1 = reddened as by dust
+uniform float uThick;     // the disk's thickness against the one the picture was composed with: 1 = billowing deck (art), towards 0 = the thin sheet cool gas would really settle into
+uniform float uStreaks;   // the gas's texture: 0 = billowing clouds lit and shadowed by the core (art), 1 = sheared streaks glowing by their own heat (physical)
+uniform float uAmber;     // extra reddening of the lit gas, as dust would add: 0 = none (physical), 1 = the old amber look
 uniform float uHorizonGlow;
 uniform vec2 uJitter;        // sub-pixel offset of this frame, for temporal anti-aliasing
 uniform float uDustDetail;   // detail scale relative to sample spacing: lower = crisper but less stable in motion
@@ -133,7 +136,7 @@ float lodDist(float u) {
 
 // Half-thickness of the gas slab: thin near the hole, flaring outwards.
 float diskH(float r) {
-  return 0.02 + 0.015 * r;
+  return (0.02 + 0.015 * r) * uThick;
 }
 
 // Antiderivative of the vertical gas profile, in units of H.
@@ -166,18 +169,67 @@ float diskStreaks(float r, float ang, float vz, float footR, int octaves) {
   vec3 f = vec3(1.0);
   float a = 0.5;
   float s = 0.0;
+  // Shear draws real turbulence out along the orbit: the physical texture is
+  // the same filaments, nearly twice as fine across the flow.
+  float radial = 1.9 * (1.0 + 0.9 * uStreaks);
   for (int i = 0; i < octaves; i++) {
-    float lambda = 1.0 / (1.9 * f.x);
+    float lambda = 1.0 / (radial * f.x);
     // Full strength while a wavelength spans 4 samples, gone below 1.5 (Nyquist margin).
     float w = saturate((lambda / footR - 2.0) / 2.0);
     if (w <= 0.0) break;
     float ai = ang - uTime * (0.018 + 0.0012 * float(i));
-    vec3 q = vec3(r * 1.9 + vz * 0.25, cos(ai) * 2.1, sin(ai) * 2.1);
+    vec3 q = vec3(r * radial + vz * 0.25, cos(ai) * 2.1, sin(ai) * 2.1);
     s += a * w * tnoise(q * f + float(i) * 17.3);
     f *= vec3(2.5, 1.75, 1.75);
-    a *= 0.58;
+    a *= mix(0.58, 0.72, uStreaks);   // sheared gas keeps more of its fine grain
   }
   return s;
+}
+
+// Turbulent eddies, for the physical texture. Turbulence in a disk has one
+// natural size, the disk's own thickness, and shear draws each eddy out about
+// four times as long along the orbit as across it. Thickness grows in step
+// with radius here, so the pattern is laid out in log(r) and in angle: an
+// eddy is then r/60 across and r/15 long wherever it is. (The angle is wound
+// six times round the noise's circle; the disk repeats every sixty degrees,
+// more than a frame ever shows of the gas close by.)
+//
+// These are also the one part of the gas that does not turn as a single body.
+// Gas nearer the hole goes round faster, as r^-3/2, so eddies on neighbouring
+// radii slide past each other and are drawn out further as they go. A pattern
+// sheared for ever would wind up into rings, so two copies are kept, each
+// sheared for a while and then started afresh, half a cycle apart, and
+// cross-faded: at any moment the one that is mid-way through shows most.
+float diskEddies(float r, float ang, float vz, float footR) {
+  const float CYCLE = 40.0;
+  // How much faster than the pattern as a whole this radius goes round.
+  float lead = 0.018 * (pow(9.0 / r, 1.5) - 1.0);
+  float s = 0.0;
+  float norm = 0.0;
+  for (int j = 0; j < 2; j++) {
+    float turn = uTime / CYCLE + 0.5 * float(j);
+    float ph = fract(turn);
+    float share = 1.0 - abs(2.0 * ph - 1.0);
+    float aj = (ang - lead * (ph - 0.5) * CYCLE) * 6.0;
+    float seed = floor(turn) * 7.3 + float(j) * 13.1;
+    float a = 0.6;
+    float k = 1.0;
+    for (int i = 0; i < 2; i++) {
+      float lambda = r / (60.0 * k);
+      // A looser limit than the filaments get: an eddy is only a few samples
+      // across along a ray that runs inwards, and has to survive that to show
+      // on the deck under the craft. Frames add up to cover the difference.
+      float w = saturate(lambda / footR - 1.0);
+      if (w <= 0.0) break;
+      vec3 q = vec3(log(r) * 60.0 * k + vz * 0.6, cos(aj) * 2.5 * k, sin(aj) * 2.5 * k);
+      s += share * a * w * tnoise(q + float(i) * 31.7 + seed);
+      k *= 2.2;
+      a *= 0.55;
+    }
+    norm += share * share;
+  }
+  // Two half-shown copies have less contrast than one whole one: make it up.
+  return s / sqrt(max(norm, 1e-4));
 }
 
 // Isotropic billows in the co-rotating frame, from cloud-sized lumps down to
@@ -235,24 +287,36 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
   float ang = atan(c.z, c.x);
   float spin = uTime * 0.018;
 
-  float n = diskStreaks(r, ang, vz, footR, DISK_OCT);
+  // Without billows the filaments carry all the detail, so they get two finer octaves.
+  float n = diskStreaks(r, ang, vz, footR, DISK_OCT + (uStreaks > 0.5 ? 2 : 0));
   // Billows only matter where the filaments leave the outcome open: skip them
   // where the gas is certainly empty or certainly solid.
   float grit = 0.0;
-  if (n > -0.95 && n < 1.3) {
+  if (uStreaks < 1.0 && n > -0.95 && n < 1.3) {
     grit = diskClumps(r, ang - spin, vz * H, foot);
-    n += 0.85 * grit;
+    n += 0.85 * grit * (1.0 - uStreaks);
   }
+  if (uStreaks > 0.0) n += 0.5 * uStreaks * diskEddies(r, ang - spin, vz, footR);
 
   // Trailing two-armed spiral density wave + concentric gaps.
   float spiral = 0.72 + 0.28 * sin(2.0 * (ang - spin * 1.3) + 5.5 * log(r));
   float rings = 0.6 + 0.4 * n1(r * 2.1 + 3.0);
+  // The rim. A disk has no outer wall: past where the craft fly the gas thins
+  // until only its densest strands are left, and it closes down to a third of
+  // its thickness: a thin disk seen from outside and level with it is a line,
+  // not a belt. (The slab keeps its shape; the gas inside it is pressed
+  // towards the mid-plane, through `tall` below.)
+  float rim = smoothstep(11.5, DISK_OUT, r);
   float clump = smoothstep(-0.1, 0.45, n);
   // Dense clumps billow higher than the thin gas between them, so the top of
   // the disk is a lumpy cloud deck rather than a flat sheet.
-  float tall = 0.7 + 0.9 * clump;
+  // (Sheared gas has no billows to stand up, but its top still rises and
+  // falls with the eddies under it, by about a third: a surface that boils.)
+  float tall = mix(0.7 + 0.9 * clump, 0.82 + 0.45 * clump, uStreaks) * mix(1.0, 0.36, smoothstep(9.0, DISK_OUT, r));
   float puff = pow(vert, 1.0 / (tall * tall));
-  float dens = (0.003 + 2.6 * clump * clump * clump) * spiral * rings * radial * puff / H;
+  // Billows are clumps with near-empty gas between them; sheared gas is a
+  // continuous deck whose density only ripples.
+  float dens = (0.003 + 2.6 * mix(clump * clump * clump, (0.3 + 0.45 * clump) * (1.0 - rim), uStreaks)) * spiral * rings * radial * puff / H;
 
   // Relativistic beaming + gravitational redshift.
   // Speed of a circular orbit as an observer standing still at that radius
@@ -271,6 +335,9 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
     // What the other instruments make of the same gas. Both use the full
     // physical shift whatever uDoppler says: they measure it, they do not paint it.
     float shift = dop * sqrt(max(1.0 - 1.0 / r, 0.0));
+    // Where the star last struck the disk the gas is shock-heated, and stays so for an hour or two as the patch spreads.
+    vec2 fromFlash = c.xz - uFlash.xz;
+    float flash = uFlash.w * exp(-dot(fromFlash, fromFlash) / (uFlashSize * uFlashSize));
     vec3 map;
     if (uView == 1) {
       // Spectro-polarimeter: how far a spectral line has moved. Bluer where the
@@ -284,7 +351,7 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
       // as r^-3/4, and the craft sees that temperature scaled by the same shift.
       // At these wavelengths brightness rises only in proportion to
       // temperature, so the cool outer dust is nearly as bright as the core.
-      float kelvin = DISK_TIN * pow(DISK_IN / r, 0.75) * shift * gObs;
+      float kelvin = DISK_TIN * pow(DISK_IN / r, 0.75) * shift * gObs + 4500.0 * flash;
       map = heatMap(kelvin);
     }
     if (uView == 3) {
@@ -298,7 +365,8 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
       float s = clamp((shift * gObs - 1.0) / 0.3, -1.0, 1.0) * 0.5 + 0.5;
       vec3 line = mix(vec3(0.35, 0.10, 0.90), vec3(0.20, 0.90, 1.0), s);
       float reflected = pow(DISK_IN / r, 3.0) * shift * shift * shift * shift;
-      return vec4(line * reflected * dens * 2.2, dens * 0.72);
+      // The struck gas is the one thing in the disk hot enough to make X-rays of its own.
+      return vec4((line * reflected * 2.2 + vec3(0.8, 0.95, 1.0) * flash * 1.4) * dens, dens * 0.72);
     }
     // Keep the clumps readable; opaque gas comes out at the map's own colour.
     // Heat radiation is stopped about six times less than visible light, so the
@@ -309,41 +377,70 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
   }
 
   // Thermal glow: only the inner gas is hot enough to shine by itself.
-  float heat = 0.22 + 1.9 * clump * clump;
+  float heat = mix(0.22 + 1.9 * clump * clump, 0.55 + 1.0 * clump, uStreaks);
   // The same temperature law the thermal imager maps: 6000 K at the inner
   // edge, falling as r^-3/4, seen scaled by the shift. White-hot inside,
   // orange by mid-disk, a dull red at the rim. In visible light a cooling
   // blackbody dims faster than its total output, hence the steep falloff.
   float temp = DISK_TIN * pow(DISK_IN / r, 0.75) * g * gObs * (0.92 + 0.16 * clump);
   vec3 em = blackbody(temp) * pow(DISK_IN / r, 4.2) * g4 * heat * 11.0;
+  // Where the star last struck the disk: a patch of shocked gas, white-hot in the photograph for a while.
+  vec2 struck = c.xz - uFlash.xz;
+  em += vec3(1.0, 0.93, 0.85) * (uFlash.w * exp(-dot(struck, struck) / (uFlashSize * uFlashSize)) * 0.9 * g4);
 
   // Everything further out is lit by that core. It is gas, not dust: by the
   // temperature law above nothing in this disk is cooler than about 1700 K,
-  // and dust grains boil away at 1500 to 2000 K. Gas scatters every colour
-  // alike, so the lit billows take the colour of the light that reaches them.
+  // and dust grains boil away at 1500 to 2000 K. Thin gas would scatter every
+  // colour alike; gas this opaque soaks the light up and gives it back as heat,
+  // in the colour of its own temperature (see `cool` below).
   // (0.63 keeps the brightness the reddened version had.)
-  // uAmber brings back the reddening dust would add, as a matter of taste. Core light has to cross
+  // uAmber adds the reddening dust would on top, as a matter of taste. Core light has to cross
   // the whole inner disk, so it only survives in the thin skin above and
   // below the slab; clumps standing between a point and the hole put it in
   // shadow. The result is a dark dust lane with lit billows on top.
   // Gas too thin to scatter anything visible skips the lighting taps entirely.
   if (dens < 0.012) return vec4(em * dens, dens * 6.5);
-  float inward = diskStreaks(r - (0.22 + 0.035 * r), ang, vz, footR, 2);
-  float occ = smoothstep(-0.1, 0.45, inward + 0.5 * (n - inward));
-  // Up close, shade the grit itself: a second tap a short way towards the
-  // hole tells which side of each grain faces the light.
-  float relief = 1.0;
-  float reliefAmt = saturate((0.03 - foot) / 0.015);
-  if (reliefAmt > 0.0) {
-    float towards = diskClumps(r - 0.05, ang - spin, vz * H, foot * 2.5);
-    relief = mix(1.0, clamp(exp(-3.0 * (towards - grit)), 0.3, 2.0), reliefAmt);
+  // How much of the core's light this gas sends on to the camera. With
+  // billows that is a matter of shadow and of which way a cloud faces. Sheared
+  // gas has neither: it soaks the light up over its whole surface and gives it
+  // back evenly, a small share that only follows how dense the streak is:
+  // tens of percent between a ridge and the trough beside it.
+  float lit = 0.05 + 0.2 * clump * clump;
+  if (uStreaks < 1.0) {
+    float inward = diskStreaks(r - (0.22 + 0.035 * r), ang, vz, footR, 2);
+    float occ = smoothstep(-0.1, 0.45, inward + 0.5 * (n - inward));
+    // Up close, shade the grit itself: a second tap a short way towards the
+    // hole tells which side of each grain faces the light.
+    float relief = 1.0;
+    float reliefAmt = saturate((0.03 - foot) / 0.015);
+    if (reliefAmt > 0.0) {
+      float towards = diskClumps(r - 0.05, ang - spin, vz * H, foot * 2.5);
+      relief = mix(1.0, clamp(exp(-3.0 * (towards - grit)), 0.3, 2.0), reliefAmt);
+    }
+    float occTall = 0.7 + 0.9 * occ;
+    float column = pow(vert, 1.0 / (occTall * occTall)) * (0.03 + occ * occ * occ);
+    float shadow = exp(-55.0 * column - 1.2 * clump * clump);
+    float cosS = dot(normalize(c), view);
+    float phase = 0.3 + 1.3 * hg(cosS, 0.6) + 0.5 * hg(cosS, -0.3);
+    lit = mix(phase * shadow * relief, lit, uStreaks);
   }
-  float occTall = 0.7 + 0.9 * occ;
-  float column = pow(vert, 1.0 / (occTall * occTall)) * (0.03 + occ * occ * occ);
-  float shadow = exp(-55.0 * column - 1.2 * clump * clump);
-  float cosS = dot(normalize(c), view);
-  float phase = 0.3 + 1.3 * hg(cosS, 0.6) + 0.5 * hg(cosS, -0.3);
-  vec3 scat = CORE_LIGHT * mix(vec3(0.63), vec3(1.0, 0.56, 0.26), uAmber) * (2600.0 * pow(r, -3.0)) * phase * shadow * relief * g3;
+  // Out at the rim the gas is at its coolest, about 1700 K, and what it gives
+  // back of the core's light comes out dimmer and redder to match.
+  // What the gas gives back of the core's light it gives back as its own heat,
+  // so it comes out in the colour of the gas's temperature where it is:
+  // near white at the inner edge, gold, then amber, a deep orange at the rim,
+  // and bluer on the side coming towards the craft than on the side leaving.
+  vec3 cool = mix(vec3(1.0), blackbody(DISK_TIN * pow(DISK_IN / r, 0.75) * g * gObs), 0.72) * mix(1.0, 0.6, rim);
+  // The disk's own shadow. The core's light skims outwards over the disk, and
+  // past the thickest part, where the disk closes down again, the gas lies
+  // below the line that light takes: only what stands up through it is lit.
+  // The outward face of the rim, which is what a craft level with the disk
+  // looks at, gets none and shows as a dark band with its own dull red glow.
+  // (Taken strictly, the same shadow would fall on the deck the two close
+  // craft fly over; there the lit billows are kept, as art.)
+  float skim = 0.026 * r * uThick;
+  lit *= 1.0 - 0.97 * (1.0 - smoothstep(0.7 * skim, 1.5 * skim, abs(c.y))) * smoothstep(9.5, 12.0, r);
+  vec3 scat = CORE_LIGHT * mix(vec3(0.63), vec3(1.0, 0.56, 0.26), uAmber) * cool * (2600.0 * pow(r, -3.0)) * lit * g3;
 
   return vec4((em + scat) * dens, dens * 6.5);
 }
@@ -444,7 +541,13 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
       starSeen = max(starSeen, T * (exp(-0.5 * q) + 0.012 / (1.0 + 0.12 * q)));
     }
 
-    if (p.y * pn.y < 0.0) order += 1.0;
+    // Where along this step the ray goes through the disk's plane, if it does.
+    float orderIn = order;
+    float crossAt = 2.0;
+    if (p.y * pn.y < 0.0) {
+      crossAt = p.y / (p.y - pn.y);
+      order += 1.0;
+    }
     // Squared radii for the range test; the square roots are only needed inside.
     float ra2 = dot(p.xz, p.xz);
     float rb2 = dot(pn.xz, pn.xz);
@@ -470,10 +573,7 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
         // smeared across a wide range of radii; filter for that, not just for
         // the pixel's size, or neighbouring pixels alias into combs.
         float graze = min(length(v) / max(abs(v.y), 1e-3), 14.0);
-        float radialShare = abs(rb - ra) / max(length(pn.xz - p.xz), 1e-4);
-        float radialPerLen = abs(rb - ra) / max(segLen, 1e-4);
 
-        float subringFade = order < 1.5 ? 1.0 : (order < 2.5 ? 0.35 : 0.06);
         float da = travel + segLen * ta;
         float db = travel + segLen * tb;
         // The lattice slides by a fraction of a cell each frame (uLatticePhase),
@@ -521,12 +621,29 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
           // slab boundary must not suddenly show finer noise than their neighbours.
           float pixFoot = dm * uPixAngle;
           float foot = max(clamp(dm * DISK_LOD, DISK_NEAR_SPACING, DISK_SPACING), pixFoot);
+          // How much of the ray's travel here is towards or away from the hole,
+          // which is the direction the gas's fine structure runs across. It is
+          // taken at the sample itself. Taken once per step of the path, it
+          // jumped from one step to the next, and the detail it lets through
+          // jumped with it: terraces, plain to see once the gas is smooth.
+          vec3 at = p + seg * (ta + (dm - da) / segLen);
+          float inward = abs(dot(seg.xz, at.xz)) / max(length(at.xz), 1e-4);
+          float radialPerLen = inward / max(segLen, 1e-4);
+          float radialShare = inward / max(length(seg.xz), 1e-4);
           float footR = max(foot * radialPerLen, pixFoot * max(1.0, graze * radialShare));
-          vec4 e = diskSample(p + seg * (ta + (dm - da) / segLen), v, vert, zm, footR, max(foot * uDustDetail, pixFoot * 2.0));
+          vec4 e = diskSample(at, v, vert, zm, footR, max(foot * uDustDetail, pixFoot * 2.0));
           // Images of the disk formed after two or more passes around the
           // hole are rings thinner than a pixel. Sampled one ray per pixel
           // they turn into a string of bright beads, so fade their emission.
-          e.rgb *= subringFade;
+          // Which pass that is is counted for the sample itself: how many
+          // times the ray had gone through the plane by then, less one if the
+          // sample lies beyond the plane on this same pass. Counted once per
+          // step of the path, a pass changed over wherever a step happened to
+          // end, and gas seen through other gas, as the maps see it, came out
+          // in terraces.
+          float along = ta + (dm - da) / segLen;
+          float pass = orderIn + (along > crossAt ? 1.0 : 0.0) - ((p.y + dy * along) * dy > 0.0 ? 1.0 : 0.0);
+          e.rgb *= pass < 0.5 ? 1.0 : (pass < 1.5 ? 0.35 : 0.06);
           float tr = exp(-e.a * len);
           col += T * e.rgb * (1.0 - tr) / max(e.a, 1e-3);
           // Coverage by dust close to the camera drives the depth-of-field blur.
@@ -574,29 +691,6 @@ void traceBlackHole(vec3 ro, vec3 rd, inout vec3 col, inout float T, out vec3 di
   dir = normalize(v);
 }
 
-// A small rocky body that shares the craft's orbit, a few tens of thousands of
-// kilometres off: close enough to show a disc, and so near in the scene's
-// units that it is drawn in the camera's own flat space, in front of
-// everything, with no lensing. It gets about seven hundred times the light a
-// planet gets from the sun, mostly from the inner disk and partly from the
-// whole disk underneath, so its lit side runs near 2000 K and glows as well as
-// reflects, and its night side is a dull red with brighter cracks.
-vec3 shadeRock(vec3 n) {
-  vec3 toCore = normalize(-uCamPos);
-  float day = saturate(dot(n, toCore));
-  float under = saturate(0.5 - 0.5 * n.y);
-  float rough = fbm(n * 4.0 + 11.0, 4);
-  float kelvin = mix(1250.0, 2000.0, sqrt(day)) + 120.0 * under;
-  if (uView == 1) return vec3(0.40, 0.39, 0.38) * (0.12 + 0.88 * day);   // reflected light, no shift of its own
-  if (uView == 2) return heatMap(kelvin);
-  if (uView == 3) return vec3(0.0);                                       // a silhouette: it stops X-rays and makes none
-  vec3 rock = vec3(0.105, 0.095, 0.088) * (0.75 + 0.5 * rough);
-  vec3 lit = rock * (CORE_LIGHT * 2.3 * day + CORE_LIGHT * vec3(1.0, 0.62, 0.36) * 0.5 * under * under);
-  float cracks = smoothstep(0.62, 0.95, 1.0 - abs(fbm(n * 9.0 + 3.0, 3)) * 2.2);
-  vec3 glow = vec3(1.0, 0.27, 0.05) * (0.0035 + 0.02 * cracks + 0.055 * day * day);
-  return lit + glow;
-}
-
 // ---------------------------------------------------------------- main
 
 // A view direction as seen from the still frame, given the same direction as
@@ -614,7 +708,7 @@ vec3 aberrate(vec3 d, vec3 vel, bool toCraft) {
 void main() {
   vec2 uv = ((gl_FragCoord.xy + uJitter) * 2.0 - uRes) / uRes.y;
   // Where this pixel looks through the lens. Things that travel with the
-  // craft (the other craft, Cinder) are placed with this direction.
+  // craft (the other craft) are placed with this direction.
   vec3 rdLens = normalize(uCam * vec3(uv * uTanFov, 1.0));
   vec3 rd = rdLens;
   if (dot(uCraftVel, uCraftVel) > 0.0) {
@@ -665,20 +759,6 @@ void main() {
   if (uCraftColor.r + uCraftColor.g + uCraftColor.b > 0.0) {
     float off = acos(clamp(dot(rdLens, uCraftDir), -1.0, 1.0)) / (uPixAngle * uPoint.x);
     col += uCraftColor * exp(-1.4 * off * off) * uPoint.y;
-  }
-
-  // The co-orbiting body, over everything else, with its edge softened across one pixel.
-  if (uRock.w > 0.0) {
-    float cover = saturate((uRock.w - acos(clamp(dot(rdLens, uRock.xyz), -1.0, 1.0))) / uPixAngle + 0.5);
-    if (cover > 0.0) {
-      // Sphere of radius 1 at the distance that gives it this angular radius.
-      vec3 centre = uRock.xyz / sin(uRock.w);
-      float b = dot(rdLens, centre);
-      float t = b - sqrt(max(b * b - (dot(centre, centre) - 1.0), 0.0));
-      col = mix(col, shadeRock(normalize(t * rdLens - centre)), cover);
-      shadow *= 1.0 - cover;
-      nearDust *= 1.0 - cover;
-    }
   }
 
   // Alpha feeds the lens pass: positive = near-dust coverage (depth of

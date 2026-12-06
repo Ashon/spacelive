@@ -97,8 +97,8 @@ export interface Config {
    * by eye so that a few more points show and the turning of the sky can be seen.
    */
   stars: number;
-  /** Cinder, the small rocky body that shares SLV-2's orbit, shown in the `limb` picture. */
-  planet: boolean;
+  /** Dev and curiosity: hours to look ahead of the real clock (negative looks back). Every orbit moves with it. */
+  ahead: number;
   /** Show what the craft's own speed does to the view: aberration and the colour and brightness shift. */
   motion: boolean;
   /** Let the sky turn as the craft goes round its orbit. */
@@ -107,8 +107,26 @@ export interface Config {
   orbitStart: number;
   /** Doppler/redshift asymmetry of the disk: 0 = film look, 1 = physically lopsided. */
   doppler: number;
-  /** Reddening of the lit gas, as dust would add: 0 is physical (gas scatters all colours alike), 1 the old amber look. */
+  /** Extra reddening of the lit gas, as dust would add, on top of the colour its own temperature gives it: 0 is physical, 1 the old amber look. */
   amber: number;
+  /**
+   * The gas's texture. 0 is billowing clouds, lit from the core, each casting a shadow. That is how dust
+   * clouds look and not how this gas would, but the shadows are what give the deck its scale. 1 is closer
+   * to what such a disk should show:
+   * turbulence sheared out into fine streaks along the orbit, thickness-sized eddies that slide past each
+   * other as the inner gas overtakes the outer, and brightness that follows temperature instead of shadow.
+   * The default, 0.7, was set by eye for the thin disk: mostly streaks and eddies, with enough of the
+   * clumps and their shadows left to give the sheet some relief.
+   */
+  streaks: number;
+  /**
+   * The disk's thickness, against the one the picture was composed with. At 1 the gas stands about 1.6%
+   * of its radius high, which is what makes a deck of billows to fly over. Gas at a few thousand kelvin
+   * could not hold itself up that far: its own pressure supports about a ten-thousandth of the radius,
+   * a sheet thinner in proportion than paper. Lower values go towards that; the default, 0.15, is as thin
+   * as still shows the gas's texture in relief from the craft that fly low over it.
+   */
+  thick: number;
   /** Strength of lens flare (veiling glow, streak, ghosts); 0 disables it. */
   flare: number;
   /** Strength of the faint cold rim around the shadow (artistic, not physical). */
@@ -142,8 +160,8 @@ export interface Config {
   still: boolean;
   /** Bake the whole nebula in the first frame instead of time-slicing it. */
   syncBake: boolean;
-  /** Whose picture is shown: the craft on the close orbit or the one on the wide orbit. */
-  shot: 'arc' | 'limb';
+  /** Whose picture is shown: the craft low over the disk on the close orbit or the next one out, the one far outside and above that sees the whole disk, or the one outside and level with it that sees the disk edge-on. */
+  shot: 'arc' | 'limb' | 'wide' | 'edge';
   /** Which instrument's picture is shown: the imager, the line-shift map, the thermal map or the X-ray map. */
   view: ViewName;
   /** Seconds without pointer movement before every panel fades out; 0 keeps them. */
@@ -174,19 +192,21 @@ export const DEFAULTS: Config = {
   parallax: false,
   nebula: 0,
   stars: 0.03,
-  planet: true,
+  ahead: 0,
   motion: true,
   orbit: true,
   orbitStart: 0,
   doppler: 1,
   amber: 0,
+  streaks: 0.7,
+  thick: 0.15,
   flare: 0.9,
   horizonGlow: 0.45,
   shadowHold: 0.07,
   dof: 0,
   grain: 2.34,
   chroma: 2.68,
-  dustDetail: 0.41,
+  dustDetail: 0.37,
   sound: true,
   volume: 0.6,
   scopes: true,
@@ -234,13 +254,15 @@ export function loadConfig(search = location.search): Config {
     parallax: flag('parallax', DEFAULTS.parallax),
     nebula: Math.max(0, Number(q.get('nebula') ?? DEFAULTS.nebula) || 0),
     stars: Math.max(0, Number(q.get('stars') ?? DEFAULTS.stars) || 0),
-    planet: flag('planet', DEFAULTS.planet),
+    ahead: num(q.get('ahead'), DEFAULTS.ahead, -100000, 100000),
     motion: flag('motion', DEFAULTS.motion),
     orbit: flag('orbit', DEFAULTS.orbit),
     view: (VIEWS.includes(q.get('view') as ViewName) ? q.get('view') : DEFAULTS.view) as ViewName,
     orbitStart: Number(q.get('phase') ?? DEFAULTS.orbitStart) || 0,
     doppler: num(q.get('doppler'), DEFAULTS.doppler, 0, 1),
     amber: num(q.get('amber'), DEFAULTS.amber, 0, 1),
+    streaks: num(q.get('streaks'), DEFAULTS.streaks, 0, 1),
+    thick: num(q.get('thick'), DEFAULTS.thick, 0.01, 1.5),
     flare: num(q.get('flare'), DEFAULTS.flare, 0, 3),
     horizonGlow: num(q.get('glow'), DEFAULTS.horizonGlow, 0, 5),
     shadowHold: num(q.get('shadow'), DEFAULTS.shadowHold, 0, 1),
@@ -261,7 +283,7 @@ export function loadConfig(search = location.search): Config {
     time: num(q.get('t'), DEFAULTS.time, 0, 1e7),
     still: flag('still', DEFAULTS.still),
     syncBake: flag('syncbake', DEFAULTS.syncBake),
-    shot: (['arc', 'limb'].includes(q.get('shot') ?? '') ? q.get('shot') : DEFAULTS.shot) as Config['shot'],
+    shot: (['arc', 'limb', 'wide', 'edge'].includes(q.get('shot') ?? '') ? q.get('shot') : DEFAULTS.shot) as Config['shot'],
     look: (['hole', 'star'].includes(q.get('look') ?? '') ? q.get('look') : '') as Config['look'],
     zoom: num(q.get('zoom'), DEFAULTS.zoom, 0.2, 40),
     capture: flag('capture', DEFAULTS.capture),

@@ -2,7 +2,8 @@ import { PRESETS, THEMES, resolveQuality, type Config, type QualityName, type Qu
 import { Program } from '../gl/program';
 import { createTarget, destroyTarget, pickFormats, type HdrFormats, type Target } from '../gl/target';
 import { computeCamera, type CameraState } from '../scene/camera';
-import { companionPosition, CRAFT_RADIUS, craftPhase, missionSeconds, orbitSpeed, rockView, starState } from '../scene/orbit';
+import type { Vec3 } from '../scene/layout';
+import { companionPosition, craftLift, innerCraftFrom, CRAFT_RADIUS, craftPhase, missionSeconds, orbitSpeed, starState } from '../scene/orbit';
 import { VIEWS } from '../config';
 import { DynRes } from './dynres';
 import { NebulaBaker } from './nebula';
@@ -208,6 +209,10 @@ export class Renderer {
    * (-1..1 across and up) and how far away it is.
    */
   companion: { x: number; y: number; range: number } | null = null;
+  /** The other craft that are in the frame, for their markers: where each shows (-1..1 each way) and how far off it is. */
+  craft: { name: string; x: number; y: number; range: number }[] = [];
+  /** Where Vesper, the orbiting star, shows in the frame (-1..1 each way), or null when it is hidden or out of it. */
+  vesper: { x: number; y: number } | null = null;
 
   /** How far round its orbit the craft on screen has gone, in radians. */
   orbitPhase = 0;
@@ -284,6 +289,68 @@ export class Renderer {
     this.lightSync = null;
   }
 
+  /**
+   * Where the star's image falls in the frame, for the marker that names it.
+   * The picture finds the star along bent rays; this follows the same three
+   * steps in closed form, well enough to put a bracket round it: the hole
+   * pushes the image of anything behind it outwards (the point-lens formula),
+   * the craft's speed shifts it towards the way the craft is going, and the
+   * lens is turned to keep the centre of the frame where it was.
+   */
+  private locateStar(cam: CameraState, star: Vec3, vel: Vec3, hideInShadow = true): { x: number; y: number } | null {
+    const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const scaled = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
+    const plus = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+    const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const unit = (a: Vec3): Vec3 => scaled(a, 1 / Math.hypot(a[0], a[1], a[2]));
+
+    const toStar: Vec3 = [star[0] - cam.pos[0], star[1] - cam.pos[1], star[2] - cam.pos[2]];
+    // On the far side of the disk's plane, with gas on the line of sight: hidden.
+    if (cam.pos[1] * star[1] < 0) {
+      const t = cam.pos[1] / (cam.pos[1] - star[1]);
+      const r = Math.hypot(cam.pos[0] + toStar[0] * t, cam.pos[2] + toStar[2] * t);
+      if (r > 3 && r < 15) return null;
+    }
+    const range = Math.hypot(toStar[0], toStar[1], toStar[2]);
+    const holeRange = Math.hypot(cam.pos[0], cam.pos[1], cam.pos[2]);
+    const hole = scaled(cam.pos, -1 / holeRange);
+    let dir = scaled(toStar, 1 / range);
+    const cosOff = Math.max(-1, Math.min(1, dot(dir, hole)));
+    let off = Math.acos(cosOff);   // angle between the star and the hole's centre
+    const beyond = range * cosOff - holeRange;
+    if (beyond > 0 && off > 1e-4) {
+      const ring = (2 * beyond) / (holeRange * (holeRange + beyond));   // Einstein angle, squared
+      const seen = (off + Math.sqrt(off * off + 4 * ring)) / 2;
+      const side = unit(plus(dir, scaled(hole, -cosOff)));
+      dir = plus(scaled(hole, Math.cos(seen)), scaled(side, Math.sin(seen)));
+      off = seen;
+      // Inside the shadow's edge the image is smeared along the photon ring: nothing to point at.
+      if (hideInShadow && seen < 2.9 / holeRange) return null;
+    }
+    const speed = Math.hypot(vel[0], vel[1], vel[2]);
+    if (speed > 0) {
+      const toCraft = (d: Vec3): Vec3 => {
+        const way = scaled(vel, 1 / speed);
+        const gam = 1 / Math.sqrt(1 - speed * speed);
+        const along = dot(d, way);
+        return unit(scaled(plus(d, scaled(way, (gam - 1) * along + gam * speed)), 1 / (gam * (1 + speed * along))));
+      };
+      const fwd: Vec3 = [cam.mat[6], cam.mat[7], cam.mat[8]];
+      const aim = toCraft(fwd);
+      // The scene turns the lens from `fwd` to `aim`; this is that turn undone.
+      const axis = cross(aim, fwd);
+      const c = dot(fwd, aim);
+      const d = toCraft(dir);
+      dir = plus(plus(scaled(d, c), cross(axis, d)), scaled(axis, dot(axis, d) / (1 + c)));
+    }
+    const m = cam.mat;
+    const depth = dir[0] * m[6] + dir[1] * m[7] + dir[2] * m[8];
+    if (depth <= 0) return null;
+    const x = (dir[0] * m[0] + dir[1] * m[1] + dir[2] * m[2]) / (depth * cam.tanFov * (this.canvas.width / this.canvas.height));
+    const y = (dir[0] * m[3] + dir[1] * m[4] + dir[2] * m[5]) / (depth * cam.tanFov);
+    return Math.abs(x) < 1 && Math.abs(y) < 1 ? { x, y } : null;
+  }
+
   private draw(target: Target | null): void {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null);
@@ -351,7 +418,7 @@ export class Renderer {
     const jitter = [j[0] * temporal, j[1] * temporal];
     const phase = still ? this.cfg.phase : LATTICE_PHASE[this.frame % LATTICE_PHASE.length] * temporal;
     const star = starState(mission, this.orbitPhase);
-    const cam = (this.camera = computeCamera(time, pointerX, pointerY, this.canvas.width / this.canvas.height, this.cfg.shot, this.cfg.look, this.cfg.zoom, star.pos));
+    const cam = (this.camera = computeCamera(time, pointerX, pointerY, this.canvas.width / this.canvas.height, this.cfg.shot, this.cfg.look, this.cfg.zoom, star.pos, craftLift(this.cfg.shot, this.orbitPhase)));
 
     // The instrument maps are measurements, not photographs: no lens effects on them.
     const view = VIEWS.indexOf(this.cfg.view);
@@ -389,7 +456,16 @@ export class Renderer {
     }
     // The X-ray monitor sees nothing: a star's own X-rays are a millionth of its light.
 
-    const rock = rockView(mission);
+    // Twice an orbit the star goes through the disk. The gas it strikes is
+    // shock-heated and flares, brightest in X-rays, then fades over an hour or
+    // two as the patch spreads; it is carried round under the star, which
+    // goes round at the same rate as the gas at its radius.
+    const struck = star.sinceCrossing;
+    const flash = Math.min(1, struck / 90) * Math.exp(-struck / 2400);
+    const flashSize = 0.3 + 1.1 * (1 - Math.exp(-struck / 2400));
+    const flat = Math.hypot(star.pos[0], star.pos[2]) || 1;
+    const starRadius = Math.hypot(star.pos[0], star.pos[1], star.pos[2]);
+    const flashAt = [(star.pos[0] / flat) * starRadius, 0, (star.pos[2] / flat) * starRadius];
 
     // SLV-2 (limb) can see SLV-1 go by on the inner orbit.
     let craftDir: [number, number, number] = [0, 0, 1];
@@ -449,6 +525,19 @@ export class Renderer {
     const pointWidth = Math.max(sceneScale, 0.6875);
     const pointGain = (sceneScale / pointWidth) ** 2;
 
+    this.vesper = this.locateStar(cam, star.pos, craftVel);
+    // Which other craft to mark. SLV-2 sees SLV-1 close by, as a glint; the two
+    // outer craft are too far off to see either as anything, and mark where both are.
+    this.craft = [];
+    if (this.companion) this.craft.push({ name: 'SLV-1', ...this.companion });
+    if ((this.cfg.shot === 'wide' || this.cfg.shot === 'edge') && this.cfg.orbit) {
+      const inner = innerCraftFrom(this.cfg.shot, mission);
+      for (const [name, at] of [['SLV-1', inner.slv1], ['SLV-2', inner.slv2]] as const) {
+        const seen = this.locateStar(cam, at, craftVel);
+        if (seen) this.craft.push({ name, ...seen, range: Math.hypot(at[0] - cam.pos[0], at[1] - cam.pos[1], at[2] - cam.pos[2]) });
+      }
+    }
+
     // --- scene (HDR, scaled resolution)
     this.scene
       .use()
@@ -459,7 +548,8 @@ export class Renderer {
       .m3('uCam', cam.mat)
       .f1('uTanFov', cam.tanFov)
       .i1('uView', view)
-      .f4('uRock', [rock.dir[0], rock.dir[1], rock.dir[2], this.cfg.shot === 'limb' && this.cfg.planet ? rock.radius : 0])
+      .f4('uFlash', [flashAt[0], flashAt[1], flashAt[2], flash])
+      .f1('uFlashSize', flashSize)
       .f3('uCraftDir', craftDir)
       .f3('uCraftColor', craftColor)
       .f3('uStarPos', star.pos)
@@ -470,6 +560,8 @@ export class Renderer {
       .f1('uSkyGain', cam.skyGain)
       .f1('uDoppler', this.cfg.doppler)
       .f1('uAmber', this.cfg.amber)
+      .f1('uStreaks', this.cfg.streaks)
+      .f1('uThick', this.cfg.thick)
       .f3('uCraftVel', craftVel)
       .f1('uHorizonGlow', this.cfg.horizonGlow)
       .f2('uJitter', jitter[0], jitter[1])

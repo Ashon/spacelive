@@ -3,7 +3,7 @@ import { Renderer } from './render/renderer';
 import { Ambience } from './audio/ambience';
 import { Scopes } from './audio/scopes';
 import { Brand } from './brand';
-import { ARC_RADIUS, LIMB_RADIUS } from './scene/orbit';
+import { ARC_RADIUS, LIMB_RADIUS, lookAhead, WIDE_RADIUS } from './scene/orbit';
 import { fadeWhenIdle } from './idle';
 import { Probe } from './probe';
 import { Telemetry } from './telemetry';
@@ -13,6 +13,7 @@ const canvas = document.getElementById('c') as HTMLCanvasElement;
 const errBox = document.getElementById('err') as HTMLDivElement;
 
 const cfg: Config = loadConfig();
+lookAhead(cfg.ahead);
 let renderer: Renderer | null = null;
 
 function showError(e: unknown): void {
@@ -94,11 +95,13 @@ function tick(elapsed: number): void {
 
   if (cfg.debug && panelsShown) telemetry.update(elapsed, renderer.stats, ambience.status());
   brand?.sync(cfg.shot, cfg.view);
-  probe?.track(cfg.probe && panelsShown ? renderer.companion : null);
+  const marks = cfg.probe && panelsShown;
+  probe?.track(marks ? renderer.craft : [], marks ? renderer.vesper : null);
   // The sound follows the craft: brighter and a touch louder on the inner orbit.
   if (renderer.camera) {
     const range = Math.hypot(...renderer.camera.pos);
-    ambience.setCloseness((LIMB_RADIUS - range) / (LIMB_RADIUS - ARC_RADIUS));
+    // 1 on the inner orbit, 0 on the next, -1 out on the wide one.
+    ambience.setCloseness(range <= LIMB_RADIUS ? (LIMB_RADIUS - range) / (LIMB_RADIUS - ARC_RADIUS) : (LIMB_RADIUS - range) / (WIDE_RADIUS - LIMB_RADIUS));
   }
   if (probe && cfg.probe && panelsShown && renderer.camera) probe.update(elapsed, renderer.camera, canvas.width / canvas.height, cfg.shot, renderer.light, renderer.orbitPhase);
 }

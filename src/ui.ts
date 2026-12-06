@@ -4,8 +4,8 @@ import { DEFAULTS, THEMES, type Config } from './config';
 /** Query-string name for each setting that loadConfig() reads back. */
 const PARAM: Partial<Record<keyof Config, string>> = {
   quality: 'quality', theme: 'theme', seed: 'seed', shot: 'shot', fps: 'fps', exposure: 'exposure',
-  speed: 'speed', doppler: 'doppler', amber: 'amber', flare: 'flare', horizonGlow: 'glow', shadowHold: 'shadow',
-  sound: 'sound', scopes: 'scopes', volume: 'volume', dof: 'dof', grain: 'grain', chroma: 'chroma', dustDetail: 'dust', hdr: 'hdr', hdrPeak: 'hdrpeak', parallax: 'parallax', orbit: 'orbit', motion: 'motion', planet: 'planet', nebula: 'nebula', stars: 'stars', view: 'view', debug: 'debug', probe: 'probe', uiFade: 'fade',
+  speed: 'speed', doppler: 'doppler', amber: 'amber', streaks: 'streaks', thick: 'thick', flare: 'flare', horizonGlow: 'glow', shadowHold: 'shadow',
+  sound: 'sound', scopes: 'scopes', volume: 'volume', dof: 'dof', grain: 'grain', chroma: 'chroma', dustDetail: 'dust', hdr: 'hdr', hdrPeak: 'hdrpeak', parallax: 'parallax', orbit: 'orbit', motion: 'motion', nebula: 'nebula', stars: 'stars', view: 'view', debug: 'debug', probe: 'probe', uiFade: 'fade',
 };
 
 /** Builds a shareable URL holding every setting that differs from its default. */
@@ -35,18 +35,19 @@ export function createControls(
   Object.assign(gui.domElement.style, { right: '12px', left: 'auto', top: '12px' });
 
   const camera = gui.addFolder('Camera');
-  camera.add(cfg, 'shot', ['arc', 'limb']).name('shot');
+  camera.add(cfg, 'shot', ['arc', 'limb', 'wide', 'edge']).name('shot');
   camera.add(cfg, 'view', ['wfi', 'spm', 'tir', 'xrm']).name('instrument');
   camera.add(cfg, 'speed', 0, 5, 0.05).name('animation speed');
   camera.add(cfg, 'parallax').name('pointer parallax');
   camera.add(cfg, 'orbit').name('orbit (sky drifts)');
   camera.add(cfg, 'motion').name('craft speed (aberration)');
-  camera.add(cfg, 'planet').name('Cinder (co-orbiting rock)');
   camera.add(cfg, 'probe').name('observer card').onChange(soundChanged);
 
   const disk = gui.addFolder('Black hole');
   disk.add(cfg, 'doppler', 0, 1, 0.01).name('doppler asymmetry');
   disk.add(cfg, 'amber', 0, 1, 0.01).name('amber tint (art)');
+  disk.add(cfg, 'streaks', 0, 1, 0.01).name('sheared streaks (physical)');
+  disk.add(cfg, 'thick', 0.01, 1.5, 0.01).name('disk thickness (1 = billowing deck)');
   disk.add(cfg, 'horizonGlow', 0, 5, 0.05).name('rim glow');
   disk.add(cfg, 'dustDetail', 0.3, 2, 0.01).name('gas detail smoothing');
 

@@ -33,8 +33,11 @@ export function computeCamera(
   look: Look = '',
   zoom = 1,
   star?: Vec3,
+  lift = 1,
 ): CameraState {
-  const shot = SHOTS[mode];
+  // `lift` carries the craft down through the disk's plane and up again: its height, and the height it aims at, scale with it.
+  const base = SHOTS[mode];
+  const shot = { ...base, pos: [base.pos[0], base.pos[1] * lift, base.pos[2]] as Vec3, target: [base.target[0], base.target[1] * lift, base.target[2]] as Vec3 };
   const sway = shot.sway;
   const pos = add(shot.pos, [
     (Math.sin(t * 0.021) * 3.2 + Math.sin(t * 0.0083 + 1.3) * 1.6 + pointerX * 1.4) * sway,

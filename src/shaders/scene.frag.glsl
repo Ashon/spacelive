@@ -24,6 +24,8 @@ uniform float uNebula;    // how much of the nebula's glow the exposure keeps
 uniform float uStars;     // and how much of the stars' light
 uniform float uSkyGain;   // per-shot sky exposure: tight shots stop down for the disk
 uniform float uDoppler;   // 0 = film look (no approaching/receding asymmetry), 1 = physical
+uniform vec3 uCraftVel;   // the camera craft's own velocity as a fraction of c; zero = treat it as standing still
+uniform float uAmber;     // 0 = gas scatters all colours alike (physical), 1 = reddened as by dust
 uniform float uHorizonGlow;
 uniform vec2 uJitter;        // sub-pixel offset of this frame, for temporal anti-aliasing
 uniform float uDustDetail;   // detail scale relative to sample spacing: lower = crisper but less stable in motion
@@ -90,7 +92,8 @@ vec3 sky(vec3 d, vec3 cu, vec2 jx, vec2 jy, float calm) {
 
 // ---------------------------------------------------------------- black hole
 
-const float DISK_IN = 2.8;
+const float DISK_IN = 3.0;         // the last stable circular orbit of a hole that does not spin
+const float DISK_TIN = 6000.0;     // gas temperature there; a thin disk cools outwards as r^-3/4
 const float DISK_OUT = 15.0;
 const float DISK_TEMP = 4700.0;
 const float DISK_FALL = 2.4;
@@ -201,6 +204,10 @@ float diskClumps(float r, float ang, float y, float foot) {
   return s;
 }
 
+// How much bluer (above 1) or redder the craft's own motion makes the light
+// arriving along this pixel's ray. Set in main(), read where colours are made.
+float gObs = 1.0;
+
 // The thermal imager's colours for a temperature, 1500 K to 6500 K.
 vec3 heatMap(float kelvin) {
   float t = saturate((kelvin - 1500.0) / 5000.0);
@@ -247,7 +254,9 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
   float dens = (0.003 + 2.6 * clump * clump * clump) * spiral * rings * radial * puff / H;
 
   // Relativistic beaming + gravitational redshift.
-  float beta = sqrt(0.5 / r);
+  // Speed of a circular orbit as an observer standing still at that radius
+  // measures it. The Newtonian sqrt(1 / 2r) falls a fifth short at the inner edge.
+  float beta = sqrt(0.5 / max(r - 1.0, 0.5));
   vec3 vd = normalize(vec3(-c.z, 0.0, c.x));
   vec3 view = -normalize(v);
   float dop = sqrt(1.0 - beta * beta) / (1.0 - beta * dot(vd, view));
@@ -266,7 +275,7 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
       // Spectro-polarimeter: how far a spectral line has moved. Bluer where the
       // gas comes towards the craft, redder where it leaves, and redder
       // everywhere close in, where light loses energy climbing away from the hole.
-      float s = clamp((shift - 1.0) / 0.3, -1.0, 1.0);
+      float s = clamp((shift * gObs - 1.0) / 0.3, -1.0, 1.0);
       map = s < 0.0 ? mix(vec3(0.40, 0.39, 0.38), vec3(0.90, 0.14, 0.07), -s)
                     : mix(vec3(0.40, 0.39, 0.38), vec3(0.08, 0.33, 1.0), s);
     } else {
@@ -274,7 +283,7 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
       // as r^-3/4, and the craft sees that temperature scaled by the same shift.
       // At these wavelengths brightness rises only in proportion to
       // temperature, so the cool outer dust is nearly as bright as the core.
-      float kelvin = 6000.0 * pow(DISK_IN / r, 0.75) * shift;
+      float kelvin = DISK_TIN * pow(DISK_IN / r, 0.75) * shift * gObs;
       map = heatMap(kelvin);
     }
     if (uView == 3) {
@@ -285,7 +294,7 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
       // go through about nine times more gas than visible light does:
       // the billows on top of the deck vanish, and only the dense mid-plane,
       // which stops everything, still hides what is behind it.
-      float s = clamp((shift - 1.0) / 0.3, -1.0, 1.0) * 0.5 + 0.5;
+      float s = clamp((shift * gObs - 1.0) / 0.3, -1.0, 1.0) * 0.5 + 0.5;
       vec3 line = mix(vec3(0.35, 0.10, 0.90), vec3(0.20, 0.90, 1.0), s);
       float reflected = pow(DISK_IN / r, 3.0) * shift * shift * shift * shift;
       return vec4(line * reflected * dens * 2.2, dens * 0.72);
@@ -300,12 +309,19 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
 
   // Thermal glow: only the inner gas is hot enough to shine by itself.
   float heat = 0.22 + 1.9 * clump * clump;
-  // Near-uniform blackbody, as in the film's cooled 4500 K disk, warming only
-  // slightly towards the inner edge.
-  float temp = DISK_TEMP * (1.0 + 0.32 * pow(DISK_IN / r, 1.2)) * g * (0.92 + 0.16 * clump);
-  vec3 em = blackbody(temp) * mix(vec3(1.0, 0.7, 0.45), vec3(1.0), smoothstep(7.0, 3.2, r)) * pow(DISK_IN / r, 4.2) * g4 * heat * 11.0;
+  // The same temperature law the thermal imager maps: 6000 K at the inner
+  // edge, falling as r^-3/4, seen scaled by the shift. White-hot inside,
+  // orange by mid-disk, a dull red at the rim. In visible light a cooling
+  // blackbody dims faster than its total output, hence the steep falloff.
+  float temp = DISK_TIN * pow(DISK_IN / r, 0.75) * g * gObs * (0.92 + 0.16 * clump);
+  vec3 em = blackbody(temp) * pow(DISK_IN / r, 4.2) * g4 * heat * 11.0;
 
-  // Everything further out is dust lit by that core. Core light has to cross
+  // Everything further out is lit by that core. It is gas, not dust: by the
+  // temperature law above nothing in this disk is cooler than about 1700 K,
+  // and dust grains boil away at 1500 to 2000 K. Gas scatters every colour
+  // alike, so the lit billows take the colour of the light that reaches them.
+  // (0.63 keeps the brightness the reddened version had.)
+  // uAmber brings back the reddening dust would add, as a matter of taste. Core light has to cross
   // the whole inner disk, so it only survives in the thin skin above and
   // below the slab; clumps standing between a point and the hole put it in
   // shadow. The result is a dark dust lane with lit billows on top.
@@ -326,7 +342,7 @@ vec4 diskSample(vec3 c, vec3 v, float vert, float vz, float footR, float foot) {
   float shadow = exp(-55.0 * column - 1.2 * clump * clump);
   float cosS = dot(normalize(c), view);
   float phase = 0.3 + 1.3 * hg(cosS, 0.6) + 0.5 * hg(cosS, -0.3);
-  vec3 scat = CORE_LIGHT * vec3(1.0, 0.56, 0.26) * (2600.0 * pow(r, -3.0)) * phase * shadow * relief * g3;
+  vec3 scat = CORE_LIGHT * mix(vec3(0.63), vec3(1.0, 0.56, 0.26), uAmber) * (2600.0 * pow(r, -3.0)) * phase * shadow * relief * g3;
 
   return vec4((em + scat) * dens, dens * 6.5);
 }
@@ -574,9 +590,38 @@ vec3 shadeRock(vec3 n) {
 
 // ---------------------------------------------------------------- main
 
+// A view direction as seen from the still frame, given the same direction as
+// the moving craft sees it (relativistic aberration). With `toCraft` true it
+// goes the other way. Everything bunches towards the way the craft is going.
+vec3 aberrate(vec3 d, vec3 vel, bool toCraft) {
+  float b = length(vel);
+  vec3 bh = vel / b;
+  float gam = 1.0 / sqrt(1.0 - b * b);
+  float along = dot(d, bh);
+  float sgn = toCraft ? 1.0 : -1.0;
+  return normalize((d + (gam - 1.0) * along * bh + sgn * gam * b * bh) / (gam * (1.0 + sgn * b * along)));
+}
+
 void main() {
   vec2 uv = ((gl_FragCoord.xy + uJitter) * 2.0 - uRes) / uRes.y;
-  vec3 rd = normalize(uCam * vec3(uv * uTanFov, 1.0));
+  // Where this pixel looks through the lens. Things that travel with the
+  // craft (the other craft, Cinder) are placed with this direction.
+  vec3 rdLens = normalize(uCam * vec3(uv * uTanFov, 1.0));
+  vec3 rd = rdLens;
+  if (dot(uCraftVel, uCraftVel) > 0.0) {
+    // The craft is moving at a fifth of the speed of light, so the world it
+    // looks at is squeezed towards its direction of travel and shifted in
+    // colour. The lens is turned so that what sat at the centre of the frame
+    // still does; what changes is everything around it.
+    vec3 fwd = uCam[2];
+    vec3 aim = aberrate(fwd, uCraftVel, true);
+    vec3 axis = cross(fwd, aim);
+    float c = dot(fwd, aim);
+    vec3 turned = rdLens * c + cross(axis, rdLens) + axis * (dot(axis, rdLens) / (1.0 + c));
+    rd = aberrate(turned, uCraftVel, false);
+    float b = length(uCraftVel);
+    gObs = (1.0 + dot(rd, uCraftVel)) / sqrt(1.0 - b * b);
+  }
   vec3 ro = uCamPos;
 
   vec3 col = vec3(0.0);
@@ -601,22 +646,27 @@ void main() {
     col += T * stars;
   }
 
+  // The craft's motion brightens what it flies towards and dims what it
+  // leaves behind, by the fourth power of the shift. The maps show measured
+  // shift and temperature, so they carry it in their colours instead.
+  if (uView == 0) col *= gObs * gObs * gObs * gObs;
+
   // The other craft is far too small to resolve at this range: all that
   // shows is a glint of disk light off its sheet, about a pixel across.
   if (uCraftColor.r + uCraftColor.g + uCraftColor.b > 0.0) {
-    float off = acos(clamp(dot(rd, uCraftDir), -1.0, 1.0)) / uPixAngle;
+    float off = acos(clamp(dot(rdLens, uCraftDir), -1.0, 1.0)) / uPixAngle;
     col += uCraftColor * exp(-1.4 * off * off);
   }
 
   // The co-orbiting body, over everything else, with its edge softened across one pixel.
   if (uRock.w > 0.0) {
-    float cover = saturate((uRock.w - acos(clamp(dot(rd, uRock.xyz), -1.0, 1.0))) / uPixAngle + 0.5);
+    float cover = saturate((uRock.w - acos(clamp(dot(rdLens, uRock.xyz), -1.0, 1.0))) / uPixAngle + 0.5);
     if (cover > 0.0) {
       // Sphere of radius 1 at the distance that gives it this angular radius.
       vec3 centre = uRock.xyz / sin(uRock.w);
-      float b = dot(rd, centre);
+      float b = dot(rdLens, centre);
       float t = b - sqrt(max(b * b - (dot(centre, centre) - 1.0), 0.0));
-      col = mix(col, shadeRock(normalize(t * rd - centre)), cover);
+      col = mix(col, shadeRock(normalize(t * rdLens - centre)), cover);
       shadow *= 1.0 - cover;
       nearDust *= 1.0 - cover;
     }

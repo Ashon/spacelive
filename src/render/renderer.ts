@@ -2,7 +2,7 @@ import { PRESETS, THEMES, resolveQuality, type Config, type QualityName, type Qu
 import { Program } from '../gl/program';
 import { createTarget, destroyTarget, pickFormats, type HdrFormats, type Target } from '../gl/target';
 import { computeCamera, type CameraState } from '../scene/camera';
-import { companionPosition, craftPhase, missionSeconds, orbitSpeed, rockView, starState } from '../scene/orbit';
+import { companionPosition, CRAFT_RADIUS, craftPhase, missionSeconds, orbitSpeed, rockView, starState } from '../scene/orbit';
 import { VIEWS } from '../config';
 import { DynRes } from './dynres';
 import { NebulaBaker } from './nebula';
@@ -353,6 +353,15 @@ export class Renderer {
     const view = VIEWS.indexOf(this.cfg.view);
     const mapView = view > 0;
 
+    // The craft the picture is taken from is itself in orbit, going the same
+    // way round as the gas, at the speed of its radius.
+    let craftVel: [number, number, number] = [0, 0, 0];
+    if (this.cfg.motion && this.cfg.orbit) {
+      const flat = Math.hypot(cam.pos[0], cam.pos[2]);
+      const v = orbitSpeed(this.cfg.shot === 'tour' ? Math.hypot(...cam.pos) : CRAFT_RADIUS[this.cfg.shot]);
+      craftVel = [(-cam.pos[2] / flat) * v, 0, (cam.pos[0] / flat) * v];
+    }
+
     // The orbiting star. Its light is shifted by its own motion and by the
     // hole's gravity, the same way the disk's is: brighter and bluer coming
     // towards the camera, dimmer and redder going away.
@@ -446,6 +455,8 @@ export class Renderer {
       .f1('uStars', this.cfg.stars)
       .f1('uSkyGain', cam.skyGain)
       .f1('uDoppler', this.cfg.doppler)
+      .f1('uAmber', this.cfg.amber)
+      .f3('uCraftVel', craftVel)
       .f1('uHorizonGlow', this.cfg.horizonGlow)
       .f2('uJitter', jitter[0], jitter[1])
       .f1('uLatticePhase', phase)

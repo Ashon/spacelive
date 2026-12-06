@@ -99,12 +99,16 @@ export interface Config {
   stars: number;
   /** Cinder, the small rocky body that shares SLV-2's orbit, shown in the `limb` picture. */
   planet: boolean;
+  /** Show what the craft's own speed does to the view: aberration and the colour and brightness shift. */
+  motion: boolean;
   /** Let the sky turn as the craft goes round its orbit. */
   orbit: boolean;
   /** Added to where the craft is on its orbit, in degrees; with `still` it is the whole position. */
   orbitStart: number;
   /** Doppler/redshift asymmetry of the disk: 0 = film look, 1 = physically lopsided. */
   doppler: number;
+  /** Reddening of the lit gas, as dust would add: 0 is physical (gas scatters all colours alike), 1 the old amber look. */
+  amber: number;
   /** Strength of lens flare (veiling glow, streak, ghosts); 0 disables it. */
   flare: number;
   /** Strength of the faint cold rim around the shadow (artistic, not physical). */
@@ -169,9 +173,11 @@ export const DEFAULTS: Config = {
   nebula: 0,
   stars: 0.03,
   planet: true,
+  motion: true,
   orbit: true,
   orbitStart: 0,
-  doppler: 0.67,
+  doppler: 1,
+  amber: 0,
   flare: 0.9,
   horizonGlow: 0.45,
   shadowHold: 0.07,
@@ -226,10 +232,12 @@ export function loadConfig(search = location.search): Config {
     nebula: Math.max(0, Number(q.get('nebula') ?? DEFAULTS.nebula) || 0),
     stars: Math.max(0, Number(q.get('stars') ?? DEFAULTS.stars) || 0),
     planet: flag('planet', DEFAULTS.planet),
+    motion: flag('motion', DEFAULTS.motion),
     orbit: flag('orbit', DEFAULTS.orbit),
     view: (VIEWS.includes(q.get('view') as ViewName) ? q.get('view') : DEFAULTS.view) as ViewName,
     orbitStart: Number(q.get('phase') ?? DEFAULTS.orbitStart) || 0,
     doppler: num(q.get('doppler'), DEFAULTS.doppler, 0, 1),
+    amber: num(q.get('amber'), DEFAULTS.amber, 0, 1),
     flare: num(q.get('flare'), DEFAULTS.flare, 0, 3),
     horizonGlow: num(q.get('glow'), DEFAULTS.horizonGlow, 0, 5),
     shadowHold: num(q.get('shadow'), DEFAULTS.shadowHold, 0, 1),
